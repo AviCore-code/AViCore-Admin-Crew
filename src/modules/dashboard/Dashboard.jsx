@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getSetting, saveSetting, getEmailConfig, sendEmail, listTraining, exportLogbookPdf } from "../../services/desktopDatabase.js";
 import { DEFAULT_FTL_LIMITS } from "../../utils/ftlLimits.js";
 import { loadAllPilotStatusRows, buildRecommendations, formatDateTime, STATUS_LABEL } from "../../utils/statusCompute.js";
-import { computeTrainingRow, withTrainingThresholdDefaults, withTrainingDisabledDefaults, buildTrainingRecommendations } from "../../utils/trainingDue.js";
+import { computeTrainingRow, withTrainingThresholdDefaults, withTrainingDisabledDefaults, buildTrainingRecommendations, isAlertsOff } from "../../utils/trainingDue.js";
 import { pilotWeeklyFatigue, TOTAL_INDEX_MAX } from "../../utils/fatigueMonitor.js";
 import { buildDutyPeriods, periodDutyCreditHours } from "../../utils/dutyPeriods.js";
 import { FATIGUE_CRITERIA_KEY, isModified } from "../../utils/fatigueCriteria.js";
@@ -100,8 +100,12 @@ export default function Dashboard() {
     ]);
     setLimits(lim);
     setFatigueCriteria(fatCriteria || null);
-    setRows(loaded);
-    setTrainingPilots(tPilots);
+    // Pilots unticked on Training -> Track Record ("no alerts", e.g. leave
+    // without pay) are cut from the Dashboard altogether - counts, training,
+    // fatigue and recommendations (Capt. Weera, 23 Nov 2026).
+    const off = new Set((tPilots || []).filter((p) => isAlertsOff(p.record)).map((p) => String(p.code || "").toUpperCase()));
+    setRows((loaded || []).filter((r) => !off.has(String(r.pilot?.code || "").toUpperCase())));
+    setTrainingPilots((tPilots || []).filter((p) => !off.has(String(p.code || "").toUpperCase())));
     setTrainingThresholds(withTrainingThresholdDefaults(tThresholds));
     setTrainingDisabledItems(withTrainingDisabledDefaults(tDisabled));
     setLastEmailSentAt(sentAt || null);

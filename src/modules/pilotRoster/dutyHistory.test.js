@@ -228,3 +228,15 @@ describe("168h cycle with the roster's days away", () => {
     expect(cycleOnDayWithRoster(running, "2026-11-15", limits, null)).toEqual(cycleOnDay(running, "2026-11-15", limits));
   });
 });
+
+import { pilotHistory as _ph } from "./dutyHistory.js";
+import { DEFAULT_FTL_LIMITS as _L, withFtlDefaults as _wd } from "../../utils/ftlLimits.js";
+describe("Rolling totals: FT 90D minimum (Capt. Weera, 23 Nov 2026)", () => {
+  it("shows hours flown in 90 days against the 50h minimum, after the FT windows", () => {
+    const fl = (date, ft) => ({ dutyType: "flight", date, schDep: "08:00", stop: "12:00", totalFlightTime: ft });
+    const h = _ph([fl("2026-10-01", "4:00"), fl("2026-11-10", "6:30")], _wd(_L), { todayIso: "2026-11-23", asOf: new Date(2026, 10, 23, 12) });
+    expect(h.totals.map((t) => t.key)).toEqual(["ft7d", "ft28d", "ft365d", "ft90d", "dt7d", "dt14d", "dt28d"]);
+    const t = h.totals.find((x) => x.key === "ft90d");
+    expect(t).toMatchObject({ used: 10.5, min: 50, short: 39.5, status: "warn" });
+  });
+});

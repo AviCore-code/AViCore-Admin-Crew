@@ -143,7 +143,14 @@ export function withTrainingDisabledDefaults(saved) {
 // pilot is monitored on the item, false = not, even if the fleet-wide
 // Training Setting says otherwise. An item with no override follows the
 // fleet setting, so pilots nobody has ticked behave exactly as before.
+// Whole pilot switched off (Capt. Weera, 23 Nov 2026: the tick in front of
+// the pilot on Track Record) - e.g. someone who has left or is on long
+// leave. Their dates still show, but nothing about them warns anywhere:
+// Dashboard, Training, Crew, roster planning, the LINE digest.
+export const isAlertsOff = (record) => record?.alertsOff === true;
+
 export function isItemMonitoredFor(record, itemKey, fleetDisabled) {
+  if (isAlertsOff(record)) return false;
   const own = record?.monitor?.[itemKey];
   if (own === true || own === false) return own;
   if (fleetDisabled instanceof Set) return !fleetDisabled.has(itemKey);
@@ -152,6 +159,7 @@ export function isItemMonitoredFor(record, itemKey, fleetDisabled) {
 
 // Same, from a Set of fleet-MONITORED keys (what the roster planners carry).
 export function isMonitoredInSet(record, itemKey, fleetMonitored) {
+  if (isAlertsOff(record)) return false;
   const own = record?.monitor?.[itemKey];
   if (own === true || own === false) return own;
   return fleetMonitored ? fleetMonitored.has(itemKey) : true;

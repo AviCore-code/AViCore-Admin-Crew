@@ -1,7 +1,8 @@
 import { computeStats, overallStatus, buildRecommendations } from "../../../../src/utils/statusCompute.js";
 import { checkRecoveryRest168 } from "../../../../src/utils/dutyPeriods.js";
 
-const ROLLING_FTL_KEYS = new Set(["ft7d", "ft28d", "ft365d", "dt7d", "dt14d", "dt28d"]);
+// ft90d: FT 90D below the customer's 50h minimum (Capt. Weera, 23 Nov 2026).
+const ROLLING_FTL_KEYS = new Set(["ft7d", "ft28d", "ft365d", "ft90d", "dt7d", "dt14d", "dt28d"]);
 
 export function recommendationsForAudience(recommendations, audience) {
   return audience === "primary"

@@ -62,11 +62,15 @@ Deno.serve(async req => {
       get("ftl_limits").then(withFtlDefaults),
     ]);
     const trainingRecs = [];
+    // Pilots unticked on Training -> Track Record get no alerts at all - not
+    // Training (already) and not FTL either (Capt. Weera, 23 Nov 2026).
+    const alertsOffCodes = new Set<string>();
     for (let offset = 0; ; offset += 1000) {
       const { data: rows, error } = await sb.from("Admin_pilot_training").select("uuid,code,name,record_json")
         .eq("company_id", companyId!).is("deleted_at", null)
         .order("code").order("uuid").range(offset, offset + 999);
       if (error) throw error;
+      for (const row of rows || []) if (row.record_json?.alertsOff === true) alertsOffCodes.add(String(row.code || "").toUpperCase());
       for (const row of rows || []) trainingRecs.push(...buildTrainingRecommendations(
         { code: row.code, name: row.name, record: row.record_json }, thresholds, disabled, today)
         .map((item: any) => ({ ...item, category: "training" })));
@@ -94,7 +98,9 @@ Deno.serve(async req => {
     // 07:00 Bangkok (Capt. Weera, 2026-11-07: keep 07:00 only). Sending them
     // here too gave each pilot two greetings, so the 05:00 digest carries none.
     const birthdays: any[] = [];
-    const ftlRecs = buildLineFtlRecommendations({ experience, duty, limits, asOfDay: day });
+    const ftlRecs = buildLineFtlRecommendations({
+      experience: experience.filter((p: any) => !alertsOffCodes.has(String(p.code || "").toUpperCase())), duty, limits, asOfDay: day
+    });
     const recs = [...trainingRecs, ...ftlRecs];
     // Keep first-seen dates so an unresolved warning is clearly marked after
     // seven daily checks. LINE text messages cannot render font colours, so

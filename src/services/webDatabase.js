@@ -664,12 +664,15 @@ async function existingTrainingUuids(sb, codeKeys) {
 // record - otherwise every import (the VPS Auto Import runs on a schedule)
 // silently detaches them (Capt. Weera, 16 Nov 2026: Passport / Medical files
 // gone from Training Monitor).
-export const TRAINING_KEEP_FIELDS = ["docs", "monitor"];
+// alertsOff: the pilot's "no alerts" tick on Track Record (23 Nov 2026).
+export const TRAINING_KEEP_FIELDS = ["docs", "monitor", "alertsOff"];
 export function withKeptTrainingFields(record, saved) {
   const out = { ...(record || {}) };
   for (const f of TRAINING_KEEP_FIELDS) {
     const prev = saved?.[f];
-    if (prev && typeof prev === "object" && Object.keys(prev).length) {
+    if (typeof prev === "boolean") {
+      if (out[f] === undefined) out[f] = prev;
+    } else if (prev && typeof prev === "object" && Object.keys(prev).length) {
       out[f] = { ...prev, ...(out[f] && typeof out[f] === "object" ? out[f] : {}) };
     }
   }

@@ -256,6 +256,8 @@ export default function TrainingInput({ pilots, thresholds, disabledItems = [], 
     if (editingPilot?.record?.docs) record.docs = editingPilot.record.docs;
     // Same for this pilot's monitored ticks.
     if (editingPilot?.record?.monitor) record.monitor = editingPilot.record.monitor;
+    // ...and the pilot's "no alerts" tick (Track Record).
+    if (editingPilot?.record?.alertsOff) record.alertsOff = true;
 
     setSaving(true);
     setMsg(null);
@@ -292,6 +294,7 @@ export default function TrainingInput({ pilots, thresholds, disabledItems = [], 
         const record = { ...p.record };
         if (existing?.docs) record.docs = existing.docs;       // Excel carries no attachments
         if (existing?.monitor) record.monitor = existing.monitor; // ...or per-pilot monitoring ticks
+        if (existing?.alertsOff) record.alertsOff = true;         // ...or the pilot's "no alerts" tick
         return { code: p.code, name: p.name, record };
       });
       await importTrainingMany(payload);

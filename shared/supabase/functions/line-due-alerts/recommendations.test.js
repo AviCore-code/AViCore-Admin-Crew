@@ -52,7 +52,7 @@ describe("LINE combined Training + FTL recommendations", () => {
     ]));
   });
 
-  it("limits LINE FTL notices to rolling FT/DT limits, excluding currency and recovery-rest advisories", () => {
+  it("limits LINE FTL notices to rolling FT/DT limits and the FT 90D minimum, excluding recovery-rest advisories", () => {
     const recommendations = buildLineFtlRecommendations({
       experience: [{ code: "CP1", name: "Flight Pilot", licence: "LIC1" }],
       duty: flightEntries().map((entry) => ({ pilot_code: "CP1", entry_json: entry })),
@@ -61,7 +61,7 @@ describe("LINE combined Training + FTL recommendations", () => {
 
     const keys = recommendations.map((item) => item.key);
     expect(keys).toContain("CP1|ft7d");
-    expect(keys).not.toContain("CP1|ft90d");
+    expect(keys).toContain("CP1|ft90d");   // FT 90D below the 50h customer minimum (Capt. Weera, 23 Nov 2026)
     expect(keys).not.toContain("CP1|recoveryRest");
   });
 

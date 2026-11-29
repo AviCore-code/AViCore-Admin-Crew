@@ -216,8 +216,11 @@ async function computeAlerts(companyId: string) {
     if (!byPilot.has(code)) byPilot.set(code, []);
     byPilot.get(code)!.push(row.entry_json);
   }
+  // Pilots unticked on Training -> Track Record: no alerts at all (23 Nov 2026).
+  const alertsOffCodes = new Set(training.filter((t: any) => t.record_json?.alertsOff === true).map((t: any) => String(t.code || "").toUpperCase()));
   const ftlRecs: any[] = [];
   for (const p of experience) {
+    if (alertsOffCodes.has(String(p.code || "").toUpperCase())) continue;
     const pilot = { code: p.code, name: p.name, licence: p.licence };
     const entries = byPilot.get(String(p.code || "").toUpperCase()) || [];
     const stats = computeStats(entries, limits);

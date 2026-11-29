@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { loadAllPilotStatusRows, decimalToHHMM } from "../../utils/statusCompute.js";
 import { listRoster } from "../../services/desktopDatabase.js";
-import { pilotHistory, pastDays, localIso, FT_WINDOWS, DT_WINDOWS, rosterRemark, remarkLabel, preOffRrDays, simTrips, simReadiness, simDayMarks, simMarkText, REMARK_LOOKBACK_DAYS, REMARK_LOOKAHEAD_DAYS } from "./dutyHistory.js";
+import { pilotHistory, pastDays, localIso, FT_WINDOWS, FT_MIN_WINDOW, DT_WINDOWS, rosterRemark, remarkLabel, preOffRrDays, simTrips, simReadiness, simDayMarks, simMarkText, REMARK_LOOKBACK_DAYS, REMARK_LOOKAHEAD_DAYS } from "./dutyHistory.js";
 import SimTrainingPanel from "./SimTrainingPanel.jsx";
 import DutyHistoryHelp from "./DutyHistoryHelp.jsx";
 import { isoAddDays } from "./weeklyPlanHeadroom.js";
@@ -267,7 +267,7 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
     ? histories.filter(({ pilot }) => `${pilot.code} ${pilot.name}`.toLowerCase().includes(q))
     : histories).filter(({ pilot }) => personal || groupShown === "all" || pilotGroup(pilot) === groupShown));
   const groupCount = (g) => histories.filter(({ pilot }) => pilotGroup(pilot) === g).length;
-  const totalCols = 1 + range + AHEAD_DAYS + 1 + FT_WINDOWS.length + DT_WINDOWS.length;
+  const totalCols = 1 + range + AHEAD_DAYS + 1 + FT_WINDOWS.length + 1 + DT_WINDOWS.length;
   const hasTable = visible.length > 0;
 
   useDragToScroll(scrollRef, hasTable);
@@ -358,7 +358,7 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
                 <th className="pilot-col dutyhist-pilot-head" rowSpan={2}>Pilot</th>
                 <th colSpan={days.length} className="dutyhist-group past">Past {range} days — FT / DT</th>
                 <th colSpan={AHEAD_DAYS + 1} className="dutyhist-group ahead dutyhist-sep">Next {AHEAD_DAYS} days — left: FT / DT / 168h cycle</th>
-                <th colSpan={FT_WINDOWS.length + DT_WINDOWS.length} className="dutyhist-group totals dutyhist-sep">Rolling totals (used / max · left)</th>
+                <th colSpan={FT_WINDOWS.length + 1 + DT_WINDOWS.length} className="dutyhist-group totals dutyhist-sep">Rolling totals (used / max · left)</th>
               </tr>
               <tr>
                 {days.map((iso, i) => {
@@ -378,8 +378,8 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
                   );
                 })}
                 <th className="ahead dutyhist-remark-head" title="From the published roster (Pilot Roster - Duty Schedule)">Remark (roster)</th>
-                {[...FT_WINDOWS, ...DT_WINDOWS].map((w, i) => (
-                  <th key={w.key} className={`totals${i === 0 ? " dutyhist-sep" : ""}`}>{w.label}</th>
+                {[...FT_WINDOWS, FT_MIN_WINDOW, ...DT_WINDOWS].map((w, i) => (
+                  <th key={w.key} className={`totals${i === 0 ? " dutyhist-sep" : ""}`} title={w.min ? "Customer requirement: at least this much flight time in 90 days" : undefined}>{w.label}{w.min ? " ≥" : ""}</th>
                 ))}
               </tr>
             </thead>
@@ -470,13 +470,20 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
                       </span>
                     ))}
                   </td>
-                  {h.totals.map((t, i) => (
+                  {h.totals.map((t, i) => (t.min !== undefined ? (
+                    // FT 90D: a minimum (customer requirement), not a limit.
+                    <td key={t.key} className={`dutyhist-total ${t.status}`}
+                      title={`${t.label}: ${decimalToHHMM(t.used)} flown${t.min != null ? ` - customer requirement at least ${decimalToHHMM(t.min)}${t.short > 0 ? `, ${decimalToHHMM(t.short)} short` : " - met"}` : ""}`}>
+                      <div className="dutyhist-used">{decimalToHHMM(t.used)}<small>/≥{t.min != null ? Math.round(t.min) : "—"}</small></div>
+                      {t.min != null && <div className="dutyhist-left">{t.short > 0 ? `${decimalToHHMM(t.short)} short` : "met"}</div>}
+                    </td>
+                  ) : (
                     <td key={t.key} className={`dutyhist-total ${t.status}${i === 0 ? " dutyhist-sep" : ""}`}
                       title={`${t.label}: ${decimalToHHMM(t.used)} used${t.max != null ? ` of ${decimalToHHMM(t.max)}, ${decimalToHHMM(Math.max(0, t.left))} left` : ""}`}>
                       <div className="dutyhist-used">{decimalToHHMM(t.used)}<small>/{t.max != null ? Math.round(t.max) : "—"}</small></div>
                       {t.left != null && <div className="dutyhist-left">{t.left > 0 ? `${decimalToHHMM(t.left)} left` : "none left"}</div>}
                     </td>
-                  ))}
+                  )))}
                 </tr>
                 </Fragment>
               ))}

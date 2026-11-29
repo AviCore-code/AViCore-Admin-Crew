@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({
   saveTraining: vi.fn(async () => {}),
   importTrainingMany: vi.fn(async () => {}),
   getSetting: vi.fn(async () => null),
+  listExperience: vi.fn(async () => []),
   saveSetting: vi.fn(async () => {}),
   saveDocument: vi.fn(async (_d, _f, name) => `stored/${name}`),
   openFile: vi.fn(async () => ({ ok: true })),

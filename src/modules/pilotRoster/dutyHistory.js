@@ -22,6 +22,11 @@ export const FT_WINDOWS = [
   { key: "ft28d", days: 28, label: "FT 28D" },
   { key: "ft365d", days: 365, label: "FT 365D" }
 ];
+// FT 90D is a MINIMUM (oil & gas customer: >= 50h in 90 days, ftl_limits
+// ft90dMin) - shown in Rolling totals after the FT windows (Capt. Weera,
+// 23 Nov 2026). Not a limit: it never cuts the hours left ahead.
+export const FT_MIN_WINDOW = { key: "ft90d", days: 90, label: "FT 90D", min: true };
+
 export const DT_WINDOWS = [
   { key: "dt7d", days: 7, label: "DT 7D" },
   { key: "dt14d", days: 14, label: "DT 14D" },
@@ -82,8 +87,13 @@ export function pilotHistory(entries, limits, { todayIso, asOf = new Date(), ahe
   };
 
   const stats = computeStats(entries || [], limits, asOf);
-  const totals = [...FT_WINDOWS, ...DT_WINDOWS].map((w) => {
+  const totals = [...FT_WINDOWS, FT_MIN_WINDOW, ...DT_WINDOWS].map((w) => {
     const used = stats[w.key] || 0;
+    if (w.min) {
+      const min = limits?.ft90dMin ?? null;
+      return { key: w.key, label: w.label, used, min, max: null, left: null, short: min != null ? Math.max(0, min - used) : null,
+        status: min != null && used < min ? "warn" : "ok" };
+    }
     const limit = limits?.[w.key];
     return {
       key: w.key, label: w.label, used,

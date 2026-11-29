@@ -135,3 +135,43 @@
 .trainingdue-grid > div:empty { display: none; }
 .trainingdue-grid > div:not(:has(*)) { display: none; }
 .trainingdue-table.hide-nodata .trainingdue-row{grid-template-columns:2.2fr .9fr .8fr .8fr}
+
+/* Track Record - pilots x items, like the Training Track workbook (TrainingTrackRecord.jsx) */
+.trackrec-views{display:inline-flex;border:1px solid #6366f1;border-radius:10px;overflow:hidden}
+.trackrec-views button{all:unset;box-sizing:border-box;cursor:pointer;padding:7px 14px;font-size:13px;font-weight:700;color:#c7d2fe!important;background:transparent!important}
+.trackrec-views button.active{background:#4f46e5!important;color:#fff!important}
+.trackrec-wrap{overflow:auto;max-height:75vh;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.trackrec{border-collapse:collapse;font-size:12px;color:#0f172a;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+.trackrec th,.trackrec td{border:1px solid #cbd5e1;padding:5px 7px;text-align:center;white-space:nowrap}
+/* !important: the admin theme paints every table heading light
+   (.admin-shell table:not(...) th), which left white heading text unreadable. */
+.trackrec thead th{position:sticky;top:0;z-index:2;background:#334155!important;color:#fff!important;font-weight:700;font-size:11.5px}
+.trackrec thead th.trackrec-sortable{cursor:pointer;user-select:none}
+.trackrec thead th.trackrec-sortable:hover{background:#475569!important}
+.trackrec thead th.sorted{background:#4f46e5!important}
+.trackrec-arrow{font-size:10px;opacity:.9}
+.trackrec tbody .trackrec-pilot{position:sticky;left:0;z-index:1;background:#e2e8f0!important;color:#0f172a!important;font-weight:800;text-align:left;min-width:54px}
+.trackrec thead .trackrec-pilot{position:sticky;left:0;z-index:3;text-align:left}
+/* !important: the admin theme's row hover would paint over these colours. */
+.trackrec td.trackrec-cell.ok{background:#fff!important;color:#0f172a!important}
+.trackrec td.trackrec-cell.warn{background:#fde047!important;color:#0f172a!important;font-weight:700}
+.trackrec td.trackrec-cell.exc{background:#dc2626!important;color:#fff!important;font-weight:800}
+.trackrec td.trackrec-cell.unknown{background:#f8fafc!important}
+.trackrec td.trackrec-cell.off{background:#f1f5f9!important;color:#94a3b8!important;font-size:11px}
+.trackrec tbody tr:hover td.trackrec-cell{outline:1px solid #6366f1;outline-offset:-1px}
+.trackrec-group td{background:#1e293b!important;color:#fff!important;font-weight:800;text-align:left!important;font-size:11.5px;letter-spacing:.04em}
+.trackrec-caution th,.trackrec-caution td{background:#fde047!important;color:#0f172a!important;font-weight:800;font-size:11.5px}
+@media print{
+  .trackrec-wrap{max-height:none;overflow:visible;border:0}
+  .trackrec{font-size:9px}
+  .trackrec th,.trackrec td{padding:2px 3px}
+  .trackrec-cell.warn,.trackrec-cell.exc,.trackrec-caution td,.trackrec-caution th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* "No alerts" tick in front of a pilot (23 Nov 2026) */
+.trackrec-tick{width:15px;height:15px;margin:0 6px 0 0;vertical-align:-3px;cursor:pointer;accent-color:#4f46e5}
+.trackrec td.trackrec-cell.muted{background:#f1f5f9!important;color:#94a3b8!important}
+.trackrec tbody tr.trackrec-off .trackrec-pilot{color:#94a3b8!important;text-decoration:line-through}
+@media print{.trackrec-tick{display:none}}
+/* FT 90D column (customer minimum 50h) */
+.trackrec td.trackrec-ft{font-weight:800;border-right:2px solid #475569}
+.trackrec thead th.trackrec-ft{background:#0f766e!important}

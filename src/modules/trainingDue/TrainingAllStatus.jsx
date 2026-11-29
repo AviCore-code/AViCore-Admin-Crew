@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { computeTrainingRow, formatDueDate, monitoredTrainingItems, trainingIssueCounts } from "../../utils/trainingDue.js";
 import { STATUS_LABEL } from "../../utils/statusCompute.js";
-import { getSetting, exportLogbookPdf } from "../../services/desktopDatabase.js";
+import { getSetting, exportLogbookPdf, listExperience, saveTraining } from "../../services/desktopDatabase.js";
+import TrainingTrackRecord from "./TrainingTrackRecord.jsx";
 import "../myStatus/MyStatus.css";
 import "./TrainingDue.css";
 
@@ -18,6 +19,36 @@ export default function TrainingAllStatus({ pilots, thresholds, disabledItems, l
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState("");
   const [fullScreen, setFullScreen] = useState(false);
+  // "summary" (one row per pilot, expand for detail) or "track" - every
+  // pilot x every item on one sheet, like the Training Track workbook
+  // (Capt. Weera, 23 Nov 2026). Remembered on this device.
+  const [view, setViewState] = useState(() => { try { return localStorage.getItem("training_all_view") === "summary" ? "summary" : "track"; } catch { return "track"; } });
+  const setView = (v) => { setViewState(v); try { localStorage.setItem("training_all_view", v); } catch { /* fine */ } };
+  // Captain / Co-pilot, from Pilot Experience - for the Track Record order.
+  const [positions, setPositions] = useState(() => new Map());
+  // The "no alerts" tick in front of a pilot on Track Record.
+  const [busyCode, setBusyCode] = useState("");
+  const [tickMsg, setTickMsg] = useState("");
+  async function toggleAlerts(row, off) {
+    setBusyCode(row.code);
+    setTickMsg("");
+    try {
+      const record = { ...(row.record || {}) };
+      if (off) record.alertsOff = true; else delete record.alertsOff;
+      await saveTraining(row.code, row.name, record);
+      setTickMsg(`${row.code}: ${off ? "no alerts from now on" : "alerts back on"}.`);
+      await onRefresh?.();
+    } catch (err) {
+      setTickMsg(`Could not save ${row.code}: ${err.message || err}`);
+    } finally {
+      setBusyCode("");
+    }
+  }
+  useEffect(() => {
+    listExperience()
+      .then((list) => setPositions(new Map((list || []).map((p) => [String(p.code || "").toUpperCase(), p.position || p.profile?.position || ""]))))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     getSetting("customer_branding").then((saved) => setBranding(saved || null));
@@ -62,6 +93,10 @@ export default function TrainingAllStatus({ pilots, thresholds, disabledItems, l
   return (
     <div className={`trainingdue-page${fullScreen ? " page-fullscreen" : ""}`}>
       <div className="trainingdue-controls no-print" style={{ marginBottom: "14px" }}>
+        <div className="trackrec-views" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "track"} className={view === "track" ? "active" : ""} onClick={() => setView("track")}>Track Record</button>
+          <button type="button" aria-pressed={view === "summary"} className={view === "summary" ? "active" : ""} onClick={() => setView("summary")}>Summary</button>
+        </div>
         <input className="trainingdue-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name or code..." />
         <button onClick={onRefresh}>Refresh</button>
         <button onClick={() => window.print()} disabled={!visibleRows.length}>Print</button>
@@ -83,8 +118,10 @@ export default function TrainingAllStatus({ pilots, thresholds, disabledItems, l
               {branding.name && <span>{branding.name}</span>}
             </div>
           )}
-          <div className="trainingall-print-title">All Training Status — Fleet Summary</div>
-          <div className={`trainingdue-table${HIDE_NO_DATA_ITEMS ? " hide-nodata" : ""}`}>
+          <div className="trainingall-print-title">All Training Status — {view === "track" ? "Track Record" : "Fleet Summary"}</div>
+          {view === "track" && tickMsg && <div className="trainingall-export-msg no-print">{tickMsg}</div>}
+          {view === "track" && <TrainingTrackRecord rows={visibleRows} thresholds={thresholds} disabledItems={disabledItems} positions={positions} onToggleAlerts={toggleAlerts} busyCode={busyCode} />}
+          {view === "summary" && <div className={`trainingdue-table${HIDE_NO_DATA_ITEMS ? " hide-nodata" : ""}`}>
             <div className="trainingdue-row trainingdue-head">
               <span>Pilot</span>
               <span>Status</span>
@@ -101,7 +138,7 @@ export default function TrainingAllStatus({ pilots, thresholds, disabledItems, l
                 onToggle={() => setExpanded((cur) => (cur === r.code ? "" : r.code))}
               />
             ))}
-          </div>
+          </div>}
         </div>
       )}
     </div>

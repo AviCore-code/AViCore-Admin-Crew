@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { getSetting, exportLogbookPdf } from "../../services/desktopDatabase.js";
+import { getSetting, exportLogbookPdf, listTraining } from "../../services/desktopDatabase.js";
+import { isAlertsOff } from "../../utils/trainingDue.js";
 import { DEFAULT_FTL_LIMITS } from "../../utils/ftlLimits.js";
 import { decimalToHHMM, classify, STATUS_LABEL, loadAllPilotStatusRows } from "../../utils/statusCompute.js";
 import { Bar, CurrencySection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
@@ -19,6 +20,9 @@ export default function AllStatus() {
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState("");
   const [fullScreen, setFullScreen] = useState(false);
+  // Pilots unticked on Training -> Track Record ("no alerts", e.g. leave
+  // without pay) are left off this page too (Capt. Weera, 23 Nov 2026).
+  const [offCodes, setOffCodes] = useState(() => new Set());
 
   useEffect(() => {
     refresh();
@@ -38,6 +42,9 @@ export default function AllStatus() {
 
   async function refresh() {
     setLoading(true);
+    listTraining()
+      .then((list) => setOffCodes(new Set((list || []).filter((p) => isAlertsOff(p.record)).map((p) => String(p.code || "").toUpperCase()))))
+      .catch(() => {});
     const { rows: loaded, limits: lim } = await loadAllPilotStatusRows();
     setLimits(lim);
     setRows(loaded);
@@ -58,11 +65,14 @@ export default function AllStatus() {
     }
   }
 
+  const isOff = (r) => offCodes.has(String(r.pilot.code || "").toUpperCase());
+  const hiddenRows = useMemo(() => rows.filter(isOff), [rows, offCodes]);   // eslint-disable-line react-hooks/exhaustive-deps
   const visibleRows = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => (r.pilot.name || "").toLowerCase().includes(q) || (r.pilot.code || "").toLowerCase().includes(q));
-  }, [rows, filter]);
+    const shown = rows.filter((r) => !isOff(r));
+    if (!q) return shown;
+    return shown.filter((r) => (r.pilot.name || "").toLowerCase().includes(q) || (r.pilot.code || "").toLowerCase().includes(q));
+  }, [rows, filter, offCodes]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={`allstatus-page${fullScreen ? " allstatus-fullscreen" : ""}`}>
@@ -80,6 +90,11 @@ export default function AllStatus() {
         </div>
       </div>
       {exportMsg && <div className="allstatus-export-msg no-print">{exportMsg}</div>}
+      {!loading && hiddenRows.length > 0 && (
+        <div className="allstatus-hidden-note no-print" title="Unticked on Training → All Training Status → Track Record. Tick them there to show them again.">
+          Not shown (no alerts, set on Training → Track Record): {hiddenRows.map((r) => r.pilot.code).join(", ")}
+        </div>
+      )}
 
       {loading && <div className="mystatus-empty">Loading...</div>}
       {!loading && visibleRows.length === 0 && <div className="mystatus-empty">No pilots found.</div>}
@@ -106,6 +121,7 @@ export default function AllStatus() {
                 <span>FT 7D</span>
                 <span>FT 28D</span>
                 <span>FT 365D</span>
+                <span title="Customer requirement: at least this much flight time in 90 days">FT 90D (≥)</span>
                 <span>T/O (90D)</span>
                 <span>L/D (90D)</span>
                 <span>I.APP (180D)</span>
@@ -139,6 +155,14 @@ function MinCountCell({ value, min }) {
   return <span className={`allstatus-cell ${s}`}>{value}<small> / ≥{min}</small></span>;
 }
 
+// FT 90D is a MINIMUM (oil & gas customer: >= 50h in 90 days) - yellow
+// when short (Capt. Weera, 23 Nov 2026: monitored here, on All Status).
+function MinHoursCell({ value, min }) {
+  if (min == null) return <span className="allstatus-cell ok">{decimalToHHMM(value)}</span>;
+  const s = value >= min ? "ok" : "warn";
+  return <span className={`allstatus-cell ${s}`} title={value >= min ? "Meets the customer minimum" : `${decimalToHHMM(min - value)} short of the ${min}h minimum`}>{decimalToHHMM(value)}<small> / ≥{decimalToHHMM(min)}</small></span>;
+}
+
 function AllStatusRow({ row, limits, expanded, onToggle }) {
   const { pilot, entries, stats, recoveryRest, status } = row;
   const toCount = stats.toDay90 + stats.toNight90;
@@ -155,6 +179,7 @@ function AllStatusRow({ row, limits, expanded, onToggle }) {
         <StatCell value={stats.ft7d} limit={limits.ft7d} />
         <StatCell value={stats.ft28d} limit={limits.ft28d} />
         <StatCell value={stats.ft365d} limit={limits.ft365d} />
+        <MinHoursCell value={stats.ft90d || 0} min={limits.ft90dMin} />
         <MinCountCell value={toCount} min={limits.takeoffLandingMin90d} />
         <MinCountCell value={landCount} min={limits.takeoffLandingMin90d} />
         <MinCountCell value={stats.iApp180} min={limits.iappMin180d} />

@@ -25,7 +25,7 @@
    left unconstrained - so sticky has nothing to visibly stick against. */
 .allstatus-scroll{overflow:auto;max-height:70vh}
 .allstatus-table{display:flex;flex-direction:column;gap:6px;min-width:1180px}
-.allstatus-row{display:grid;grid-template-columns:1.8fr .8fr .9fr repeat(9,1fr);gap:10px;align-items:center;padding:12px 14px}
+.allstatus-row{display:grid;grid-template-columns:1.8fr .8fr .9fr repeat(10,1fr);gap:10px;align-items:center;padding:12px 14px}
 .allstatus-head{font-size:10.5px;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:.05em;padding:8px 14px;position:sticky;top:0;z-index:2;background:linear-gradient(180deg,#0f1c33,#0b1526);border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .allstatus-head span{white-space:nowrap}
 
@@ -78,7 +78,7 @@
 
   .allstatus-scroll{overflow:visible;max-height:none}
   .allstatus-table{min-width:0}
-  .allstatus-row{grid-template-columns:1.6fr .7fr .8fr repeat(9,.7fr);gap:6px;padding:6px 8px}
+  .allstatus-row{grid-template-columns:1.6fr .7fr .8fr repeat(10,.7fr);gap:6px;padding:6px 8px}
   .allstatus-head{position:static;background:#eee!important;color:black!important;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .allstatus-rowgroup{background:white;border-color:#999;border-radius:0;break-inside:avoid}
   .allstatus-name{color:black;font-size:11px}
@@ -89,3 +89,4 @@
   .mystatus-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .allstatus-detail{display:none!important}
 }
+.allstatus-hidden-note{font-size:12px;color:#94a3b8;margin:-4px 0 10px}
