@@ -158,6 +158,21 @@ html, body, #root { height: 100%; margin: 0; background: var(--acw-bg); color-sc
 .web-tabbar-icon .navigation-icon { width: 18px; height: 18px; }
 .web-tabbar button.active .web-tabbar-icon { opacity: 1; }
 
+/* Tablet navigation stays on one row so it does not consume the page height.
+   Keep a visible thin scrollbar to make off-screen tabs discoverable. */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .web-tabbar {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 197, 214, .55) transparent;
+    -webkit-overflow-scrolling: touch;
+  }
+  .web-tabbar button { flex: none; padding-inline: 12px; }
+}
+
 @media (hover: none) and (pointer: coarse) {
   .web-header-refresh,
   .web-header-logout { min-width: 44px; min-height: 44px; }
@@ -353,9 +368,11 @@ html[data-crew-screen="contrast"] body { filter: contrast(1.15) brightness(1.06)
   .web-header-logout { margin-left: 0; order: 4; padding: 6px 10px; font-size: 10px; }
   .web-tabbar {
     order: 5; width: 100%; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
-    padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    padding-bottom: 5px; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; scrollbar-color: rgba(148, 197, 214, .55) transparent;
   }
-  .web-tabbar::-webkit-scrollbar { display: none; }
+  .web-tabbar::-webkit-scrollbar { display: block; height: 4px; }
+  .web-tabbar::-webkit-scrollbar-thumb { background: rgba(148, 197, 214, .55); border-radius: 4px; }
   .web-tabbar button { flex: none; padding: 10px 14px; }
   .web-content { padding: 14px; }
   .web-login-card { padding: 26px 20px; border-radius: 16px; }

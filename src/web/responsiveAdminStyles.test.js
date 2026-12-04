@@ -24,10 +24,16 @@ describe("responsive Admin visual system", () => {
     expect(web).toMatch(/@media\s*\(max-width:\s*640px\)[\s\S]*?\.web-body\s*\{[^}]*padding-bottom:\s*calc\([^;]*env\(safe-area-inset-bottom\)/s);
   });
 
-  it("provides 44px coarse-pointer targets without tablet hover or pin reflow", () => {
+  it("provides touch tablet pin expansion and 44px navigation targets", () => {
     expect(sidebar).toMatch(/@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)[\s\S]*?\.app-sidebar-item\s*\{[^}]*min-height:\s*44px;[^}]*min-width:\s*44px;/s);
-    expect(sidebar).toMatch(/@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)[\s\S]*?\.app-sidebar:hover,[\s\S]*?\.app-sidebar\.pinned\s*\{[^}]*width:\s*68px\s*!important;/s);
-    expect(sidebar).toMatch(/@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)[\s\S]*?\.app-sidebar-pin\s*\{[^}]*display:\s*none;/s);
+    expect(sidebar).toMatch(/@media\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)[\s\S]*?\.app-sidebar-pin\s*\{[^}]*display:\s*flex;[^}]*min-height:\s*44px;/s);
+    expect(sidebar).toMatch(/\.app-sidebar\.pinned\s*\{[^}]*width:\s*220px;/s);
+  });
+
+  it("makes overflowed Admin and Crew navigation discoverable by touch", () => {
+    expect(sidebar).toMatch(/@media\s*\(max-width:\s*640px\)[\s\S]*?\.app-sidebar\s*\{[^}]*scrollbar-width:\s*thin;[^}]*scrollbar-color:/s);
+    expect(web).toMatch(/@media\s*\(min-width:\s*641px\)\s*and\s*\(max-width:\s*1024px\)[\s\S]*?\.web-tabbar\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;[^}]*scrollbar-width:\s*thin;/s);
+    expect(web).toMatch(/@media\s*\(max-width:\s*640px\)[\s\S]*?\.web-tabbar\s*\{[^}]*overflow-x:\s*auto;[^}]*scrollbar-width:\s*thin;/s);
   });
 
   it("uses one non-conflicting tablet shell breakpoint", () => {

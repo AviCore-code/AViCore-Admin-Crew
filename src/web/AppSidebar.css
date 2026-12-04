@@ -184,18 +184,17 @@
   box-shadow: 3px 0 #62c3be inset, 0 7px 18px #030f1624;
 }
 
-/* Touch tablets keep a stable rail: hover and persisted pin state must not
-   resize navigation where there is no reliable hover interaction. */
+/* Touch tablets use the explicit pin control to expand the icon rail. Sticky
+   :hover after a tap must not expand the rail, and it must not collapse it
+   either while the user has pinned it, so the pinned rule comes last. */
 @media (hover: none) and (pointer: coarse) {
   .app-sidebar:hover,
-  .app-sidebar:focus-within,
-  .app-sidebar.pinned,
+  .app-sidebar:focus-within { width: 68px; }
+  .app-sidebar.pinned { width: 220px; }
   .admin-shell .app-sidebar:hover,
-  .admin-shell .app-sidebar:focus-within,
-  .admin-shell .app-sidebar.pinned {
-    width: 68px !important;
-  }
-  .app-sidebar-pin { display: none; }
+  .admin-shell .app-sidebar:focus-within { width: 68px; }
+  .admin-shell .app-sidebar.pinned { width: 232px; }
+  .app-sidebar-pin { display: flex; min-height: 44px; }
   .app-sidebar-item { min-height: 44px; min-width: 44px; }
 }
 
@@ -221,7 +220,8 @@
     gap: 2px;
     background: rgba(7, 13, 26, .98);
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 197, 214, .55) transparent;
   }
   .app-sidebar:hover,
   .app-sidebar:focus-within,
@@ -231,7 +231,8 @@
   .admin-shell .app-sidebar.pinned {
     width: 100% !important;
   }
-  .app-sidebar::-webkit-scrollbar { display: none; }
+  .app-sidebar::-webkit-scrollbar { display: block; height: 4px; }
+  .app-sidebar::-webkit-scrollbar-thumb { background: rgba(148, 197, 214, .55); border-radius: 4px; }
   .app-sidebar-brand,
   .app-sidebar-pin,
   .app-sidebar-label,
