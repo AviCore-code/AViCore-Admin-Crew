@@ -239,6 +239,25 @@ describe("checkRecoveryRest168 (OPS-CM-01 7.12.4)", () => {
     expect(r.status).toBe("ok");
   });
 
+  it("does not let a future entry close a rest that has not happened yet", () => {
+    // NKR, 5 Dec 2026: an empty 00:00 flight row on 21 Dec used to turn the
+    // 8-20 Dec stretch into a "completed" 310h Recovery Rest, so 8 Dec showed
+    // 479h left (deadline 27 Dec) - more than the 168h cycle itself. Only the
+    // 1 Dec 17:00 -> 3 Dec 07:30 gap (38.5h, 2 nights) has actually completed
+    // by 5 Dec, so the deadline is 10 Dec 07:30.
+    const entries = [
+      flight("2026-12-01", "07:00", "16:30"),
+      flight("2026-12-03", "08:30", "15:16"),
+      flight("2026-12-04", "07:00", "16:30"),
+      flight("2026-12-05", "08:00", "16:30"),
+      flight("2026-12-21", "00:00", "00:00")
+    ];
+    const r = checkRecoveryRest168(entries, L, new Date(2026, 11, 5, 12, 0));
+    expect(r.lastQualifyingRestEnd).toEqual(new Date(2026, 11, 3, 7, 30));
+    const deadline = new Date(r.lastQualifyingRestEnd.getTime() + 168 * 3600000);
+    expect(deadline).toEqual(new Date(2026, 11, 10, 7, 30));
+  });
+
   it("flags exc once elapsed time since the cycle start passes 168h with only short (non-qualifying) gaps since", () => {
     // A qualifying rest (05-25 -> 05-28, ~67h/3 nights) sets the cycle
     // start. After that, daily flights only ~19.5h apart (never 36h/2

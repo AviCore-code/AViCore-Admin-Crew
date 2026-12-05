@@ -547,7 +547,17 @@ export function checkMinRestViolations(entries, limits) {
 //      pilot 3 days into days-off would wrongly show as overdue just
 //      because no later duty entry "closed" the gap yet.
 export function checkRecoveryRest168(entries, limits, asOfDate = new Date()) {
-  const periods = buildDutyPeriods(entries, limits);
+  // Only duty that has already STARTED can close a rest gap. Future rows
+  // (a planner import, or an empty 00:00 placeholder flight) were otherwise
+  // treated as a completed rest: NKR on 8 Dec showed "479h left" because an
+  // empty 21 Dec row made the 8-20 Dec stretch look like a finished Recovery
+  // Rest and pushed the deadline to 27 Dec. A duty still in progress
+  // (start <= asOf <= end) is kept, so the ongoing-rest handling below works.
+  const startedEntries = (entries || []).filter((e) => {
+    const interval = entryToInterval(e);
+    return interval != null && interval.start <= asOfDate;
+  });
+  const periods = buildDutyPeriods(startedEntries, limits);
   const gaps = buildRestGaps(periods);
 
   // The rest currently in progress (after the last logged duty, no next
