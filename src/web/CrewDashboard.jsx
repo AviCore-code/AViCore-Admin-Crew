@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  listExperience, listDutyEntriesByPilot, listTraining, listWeeklyPlan,
+  listExperience, listDutyEntriesByPilot, getMyTraining, listWeeklyPlan,
   getSetting, getPairedPilotCode
 } from "../services/webDatabase.js";
 import { withFtlDefaults } from "../utils/ftlLimits.js";
@@ -112,11 +112,14 @@ export default function CrewDashboard() {
           return;
         }
 
-        const [pilots, savedLimits, duty, trainingRows, plan, thresholds, disabled, savedCriteria] = await Promise.all([
+        const [pilots, savedLimits, duty, trainingRecord, plan, thresholds, disabled, savedCriteria] = await Promise.all([
           listExperience().catch(() => []),
           getSetting("ftl_limits").catch(() => null),
           code ? listDutyEntriesByPilot(code).catch(() => []) : [],
-          listTraining().catch(() => []),
+          // The dashboard only shows this pilot's training status. Fetching
+          // the whole fleet's record_json made the first screen wait for
+          // records it never displays, especially on a phone connection.
+          code ? getMyTraining(code).catch(() => null) : Promise.resolve(null),
           listWeeklyPlan({ from: weekStart, to: addDays(weekStart, 6) }).catch(() => []),
           getSetting("training_thresholds").catch(() => null),
           getSetting("training_disabled_items").catch(() => null),
@@ -134,7 +137,7 @@ export default function CrewDashboard() {
         setEntries(duty || []);
         setWeekCells(plan || []);
         setTraining({
-          record: (trainingRows || []).find((t) => String(t.code).toUpperCase() === code)?.record || {},
+          record: trainingRecord?.record || {},
           thresholds: withTrainingThresholdDefaults(thresholds),
           disabled: withTrainingDisabledDefaults(disabled)
         });

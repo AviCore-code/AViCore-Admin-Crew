@@ -1354,7 +1354,7 @@ async function fetchAllRows(buildQuery, pageSize = 1000) {
 }
 
 // Supabase table: pilot_duty_entries
-async function rawListDutyEntriesByPilot(pilotCode) {
+async function rawListDutyEntriesByPilot(pilotCode, sinceDate) {
   const sb = requireSupabase();
   if (!pilotCode) return [];
   try {
@@ -1370,12 +1370,21 @@ async function rawListDutyEntriesByPilot(pilotCode) {
     // silently, under-reporting their own FT/DT.
     let data;
     try {
-      data = await fetchAllRows(() => sb
-        .from("Admin_pilot_duty_entries")
-        .select("uuid, pilot_code, date, duty_type, entry_json")
-        .eq("pilot_code", pilotCode)
-        .is("deleted_at", null)
-        .order("date", { ascending: false }));
+      data = await fetchAllRows(() => {
+        let query = sb
+          .from("Admin_pilot_duty_entries")
+          .select("uuid, pilot_code, date, duty_type, entry_json")
+          .eq("pilot_code", pilotCode)
+          .is("deleted_at", null)
+          .order("date", { ascending: false });
+        // Only the history a status/FDT calculation actually reads. Loading
+        // the Dashboard used to download every pilot's whole career (17 MB
+        // across 23 pilots) on every visit; the longest window any figure
+        // needs is 365 days (FT 365), so status pages ask for that only.
+        // Logbook and a pilot's own record still request full history.
+        if (sinceDate) query = query.gte("date", sinceDate);
+        return query;
+      });
     } catch (error) {
       throw new Error("list duty entries: " + error.message);
     }
@@ -1601,15 +1610,15 @@ export function isConfigured() {
 export const getSetting = cacheableRead((key) => `setting:${key}`, rawGetSetting);
 export const listExperience = cacheableRead("experience:list", rawListExperience);
 export const loadExperience = cacheableRead((licence) => `experience:${normalize(licence)}`, rawLoadExperience);
-const cachedListDutyEntriesByPilot = cacheableRead((code) => `duty:${normalize(code)}`, rawListDutyEntriesByPilot);
+const cachedListDutyEntriesByPilot = cacheableRead((code, sinceDate) => `duty:${normalize(code)}:${sinceDate ? "recent" : "all"}`, rawListDutyEntriesByPilot);
 
 // Server (or cached) entries with this pilot's not-yet-sent duty writes laid
 // over them - see offlineDutyOverlay.js. With nothing cached yet but entries
 // waiting in the queue, those entries alone are still shown and counted.
-export async function listDutyEntriesByPilot(code) {
+export async function listDutyEntriesByPilot(code, sinceDate) {
   let base;
   let readError = null;
-  try { base = await cachedListDutyEntriesByPilot(code); } catch (err) { readError = err; base = []; }
+  try { base = await cachedListDutyEntriesByPilot(code, sinceDate); } catch (err) { readError = err; base = []; }
   let ops = [];
   try { ops = await pendingWrites(); } catch { ops = []; }
   const merged = applyPendingDutyWrites(base, ops, code);

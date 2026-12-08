@@ -237,14 +237,21 @@ export async function addDutyEntry(entry) {
   return { ok: true, id };
 }
 
-export async function listDutyEntriesByPilot(code) {
-  if (window.aviCoreAPI) return window.aviCoreAPI.listDutyEntriesByPilot(code);
-  if (isMobile()) return (await mobileDb()).listDutyEntriesByPilot(code);
-  if (isWeb()) return (await webDb()).listDutyEntriesByPilot(code);
+// `sinceDate` (YYYY-MM-DD) is optional. Status/FDT pages pass it to avoid
+// downloading years of history they never read; Logbook and a pilot's own
+// record omit it and still get everything.
+export async function listDutyEntriesByPilot(code, sinceDate) {
+  const filterSince = (entries) => (!sinceDate ? entries
+    : (entries || []).filter((e) => String(e.date || "") >= sinceDate));
+
+  if (window.aviCoreAPI) return filterSince(await window.aviCoreAPI.listDutyEntriesByPilot(code));
+  if (isMobile()) return filterSince(await (await mobileDb()).listDutyEntriesByPilot(code));
+  if (isWeb()) return (await webDb()).listDutyEntriesByPilot(code, sinceDate);
 
   const raw = localStorage.getItem(`dutyEntries_${normalize(code)}`);
   const entries = raw ? JSON.parse(raw) : [];
-  return entries.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  const sorted = entries.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  return filterSince(sorted);
 }
 
 export async function deleteDutyEntry(code, id) {

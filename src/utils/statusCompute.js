@@ -354,10 +354,26 @@ export function buildRecommendations(row, limits) {
 // Fetches every pilot + their duty entries, computes stats/recovery
 // rest/overall status for each, and returns rows sorted by name. Shared by
 // All Status and Dashboard so both pages load the fleet identically.
+// The longest rolling window any status figure reads is 365 days (FT 365).
+// Fetch one day more so that window is whole in a leap year and in any local
+// timezone. Without this the Dashboard downloaded every pilot's entire
+// career (17 MB for 23 pilots) on every load, most of it years too old for
+// any figure on the page.
+const STATUS_HISTORY_DAYS = 366;
+
+function statusHistoryCutoff(asOf = new Date()) {
+  const d = new Date(asOf);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - STATUS_HISTORY_DAYS);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export async function loadAllPilotStatusRows() {
   const { listExperience, listDutyEntriesByPilot, getSetting } = await import("../services/desktopDatabase.js");
   const { isDemoPilotCode } = await import("../config/demoUsers.js");
   const [all, savedLimits] = await Promise.all([listExperience(), getSetting("ftl_limits")]);
+  const since = statusHistoryCutoff();
   // DEMO is a view-only login, not a crew member. It has no duty records, so
   // it only ever added an empty row that read as a pilot at zero hours -
   // which on an FDT page is a meaningful-looking figure, not a blank.
@@ -368,7 +384,7 @@ export async function loadAllPilotStatusRows() {
   const limits = withFtlDefaults(savedLimits);
   const rows = await Promise.all(
     list.map(async (pilot) => {
-      const entries = pilot.code ? await listDutyEntriesByPilot(pilot.code) : [];
+      const entries = pilot.code ? await listDutyEntriesByPilot(pilot.code, since) : [];
       const stats = computeStats(entries, limits);
       const recoveryRest = checkRecoveryRest168(entries, limits);
       const status = overallStatus(stats, limits, recoveryRest.status);
@@ -385,10 +401,11 @@ export async function loadOnePilotStatusRows(code) {
   const { listExperience, listDutyEntriesByPilot, getSetting } = await import("../services/desktopDatabase.js");
   const want = String(code || "").trim().toUpperCase();
   const [all, savedLimits] = await Promise.all([listExperience(), getSetting("ftl_limits")]);
+  const since = statusHistoryCutoff();
   const limits = withFtlDefaults(savedLimits);
   if (!want) return { rows: [], limits };
   const pilot = (all || []).find((p) => String(p.code || "").trim().toUpperCase() === want) || { code: want, name: want };
-  const entries = await listDutyEntriesByPilot(pilot.code);
+  const entries = await listDutyEntriesByPilot(pilot.code, since);
   const stats = computeStats(entries, limits);
   const recoveryRest = checkRecoveryRest168(entries, limits);
   const status = overallStatus(stats, limits, recoveryRest.status);
