@@ -549,10 +549,17 @@ export default function DutySchedule() {
 
   return (
     <div className={`roster-page${fullScreen ? " roster-fullscreen" : ""}`}>
-      <div className="module-header no-print">
-        <div>
-          <h1>Duty Schedule</h1>
-          <p>Pilot duty roster imported from Excel</p>
+      <div className="module-header roster-toolbar no-print">
+        <div className="roster-heading">
+          <h1 title="Pilot duty roster imported from Excel">Duty Schedule</h1>
+          {/* Month nav lives on the title line, not on a row of its own: with
+              the grid being the point of the page, every stacked bar above it
+              costs pilot rows on a laptop screen. */}
+          <div className="roster-month-nav">
+            <button onClick={() => shiftMonth(-1)} aria-label="Previous month">‹ Prev</button>
+            <input type="month" value={monthKey} aria-label="Month" onChange={(e) => handleMonthPick(e.target.value)} />
+            <button onClick={() => shiftMonth(1)} aria-label="Next month">Next ›</button>
+          </div>
         </div>
         <div className="header-tools">
           <input
@@ -591,8 +598,8 @@ export default function DutySchedule() {
         </div>
       </div>
       {exportMsg && <div className="roster-export-msg no-print">{exportMsg}</div>}
-      <p className="roster-note no-print">
-        Click a cell to select it, double-click (or Enter) to edit. Drag to select a range, Ctrl+C / Ctrl+V to copy-paste, Delete to clear, or drag the small square at a selected cell's corner to fill a range with its value - like Excel. Nothing is written until you hit SAVE.
+      <p className="roster-note no-print" title="Click a cell to select it, double-click (or Enter) to edit. Drag to select a range, Ctrl+C / Ctrl+V to copy-paste, Delete to clear, or drag the small square at a selected cell's corner to fill a range with its value — like Excel. Nothing is written until you hit SAVE.">
+        Double-click a cell to edit · drag to select · Ctrl+C / Ctrl+V · Delete to clear · drag the corner square to fill · nothing is saved until SAVE.
       </p>
 
       {showImport && (
@@ -636,12 +643,6 @@ export default function DutySchedule() {
           />
         </div>
       )}
-
-      <div className="roster-month-nav no-print">
-        <button onClick={() => shiftMonth(-1)}>‹ Prev</button>
-        <input type="month" value={monthKey} onChange={(e) => handleMonthPick(e.target.value)} />
-        <button onClick={() => shiftMonth(1)}>Next ›</button>
-      </div>
 
       <div
         className="duty-print-area"

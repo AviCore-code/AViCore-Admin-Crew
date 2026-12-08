@@ -204,6 +204,138 @@
   line-height: 1.6;
 }
 
+/* ---------- Roster workspace: the grid gets the screen -------------------
+   Capt. Weera, 8 Dec 2026: "ปรับ tab ให้ตารางดูเต็มจอ pc" - on a PC the
+   roster page buried the month grid under a third of the viewport of chrome
+   (two tab bars, a wrapping button toolbar, a two-line hint, a month row).
+   On desktop the title + month nav + actions now share one compact toolbar
+   and the content padding tightens, so the grid fills what is left. Phones
+   keep the roomy layout. The structural change lives in DutySchedule.jsx /
+   PilotRoster.css; these rules put it on the admin theme. */
+@media (min-width: 1024px) {
+  .admin-shell .roster-page .module-header.roster-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 0 0 10px;
+    margin-bottom: 10px;
+  }
+  .admin-shell .roster-page .module-header.roster-toolbar h1 {
+    margin: 0;
+    font-size: clamp(19px, 1.6vw, 25px);
+  }
+  .admin-shell .roster-page .module-header.roster-toolbar .roster-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .admin-shell .roster-page .roster-heading .roster-month-nav { margin: 0; gap: 6px; }
+  .admin-shell .roster-page .roster-heading .roster-month-nav button {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .admin-shell .roster-page .roster-heading .roster-month-nav input[type="month"] {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .admin-shell .roster-page .module-header.roster-toolbar .header-tools { gap: 6px; }
+  .admin-shell .roster-page .module-header.roster-toolbar .header-tools button {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+  .admin-shell .roster-page .module-header.roster-toolbar .roster-search {
+    min-width: 150px;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .admin-shell .roster-page .roster-note {
+    margin: 0 0 8px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .admin-shell:has(.roster-page) .web-content {
+    padding: 12px clamp(12px, 1.5vw, 22px) 14px;
+  }
+  .admin-shell .admin-subtabs {
+    padding: 6px clamp(12px, 1.5vw, 22px);
+  }
+  .admin-shell .admin-subtabs button {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .admin-shell .web-header { padding: 10px 18px; }
+
+  /* The other two roster tabs (Weekly Schedule, Duty & Flight History) keep
+     their own headers but get the same compact type/button sizing, so
+     switching tabs does not change how much of the screen the grid gets. */
+  .admin-shell .roster-page .module-header:not(.roster-toolbar) {
+    gap: 10px;
+    padding: 0 0 10px;
+    margin-bottom: 10px;
+  }
+  .admin-shell .roster-page .module-header:not(.roster-toolbar) h1 {
+    font-size: clamp(20px, 1.7vw, 27px);
+  }
+  .admin-shell .roster-page .module-header:not(.roster-toolbar) p {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .admin-shell .roster-page .module-header:not(.roster-toolbar) .header-tools {
+    gap: 6px;
+  }
+  .admin-shell .roster-page .module-header:not(.roster-toolbar) .header-tools button {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+
+  /* The Duty Schedule is a spreadsheet: let it own the viewport instead of
+     guessing its height with a magic --roster-chrome value. The shell stops
+     scrolling, and the grid box takes whatever height is left under the
+     toolbar, so the table fills the screen at any window size and the page
+     itself never needs a scrollbar. Other roster tabs keep the normal
+     page scroll - the weekly board carries panels and warnings below it. */
+  .admin-shell:has(.duty-schedule-table) { height: 100dvh; overflow: hidden; }
+  .admin-shell:has(.duty-schedule-table) .web-body { flex: 1; min-height: 0; }
+  .admin-shell:has(.duty-schedule-table) .web-main { min-height: 0; }
+  .admin-shell:has(.duty-schedule-table) .web-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .admin-shell:has(.duty-schedule-table) .pilotroster-tabwrap {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .admin-shell:has(.duty-schedule-table) .roster-page:not(.roster-fullscreen) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .admin-shell:has(.duty-schedule-table) .roster-page:not(.roster-fullscreen) .duty-print-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .admin-shell:has(.duty-schedule-table) .roster-page:not(.roster-fullscreen) .roster-scroll {
+    flex: 1;
+    min-height: 260px;
+    max-height: none;
+  }
+}
+
 .admin-shell button:not(.app-sidebar-item):not(.login-primary):not(.login-offline),
 .admin-shell .header-tools button,
 .admin-shell .stats-actions button,

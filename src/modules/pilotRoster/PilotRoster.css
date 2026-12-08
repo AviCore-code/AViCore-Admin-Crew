@@ -222,11 +222,15 @@
 
 .roster-search{padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px;min-width:200px}
 .roster-note{color:#94a3b8;font-size:11.5px;margin:0 0 10px}
+/* Toolbar stacks on phones: the title row, then the actions across the full
+   width. Side-by-side only from desktop up (see the compact block below). */
+.roster-page .module-header.roster-toolbar{flex-direction:column;align-items:stretch;gap:10px}
+.roster-toolbar .roster-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .duty-save-btn{background:linear-gradient(135deg,#16a34a,#22c55e)!important;border-color:transparent!important}
 
-.roster-month-nav{display:flex;gap:10px;align-items:center;margin-bottom:14px}
-.roster-month-nav button{padding:8px 14px;border-radius:10px;border:1px solid #334155;background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer}
-.roster-month-nav input[type="month"]{padding:8px 12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:white;font-size:13px}
+.roster-month-nav{display:flex;gap:6px;align-items:center;margin:0}
+.roster-month-nav button{padding:6px 10px;border-radius:10px;border:1px solid #334155;background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer;font-size:12px;white-space:nowrap}
+.roster-month-nav input[type="month"]{padding:5px 8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:white;font-size:12px}
 
 .duty-print-brand{display:none}
 .duty-print-title{display:none}
@@ -286,6 +290,39 @@
 /* Shows the code colour itself (cells are no longer filled) - a round dot
    reads as "this is the text colour", not "this is a cell background". */
 .legend-swatch{display:inline-block;width:10px;height:10px;border-radius:50%}
+
+/* ===================== Compact roster workspace (desktop) ================
+   The grid is the work surface, but on a PC the stack above it used to cost
+   roughly a third of a 768px-tall screen: two tab bars, a title block, a
+   toolbar that wrapped onto two rows, a two-line instruction paragraph and a
+   month nav on its own row. That left room for six pilot rows and a scroll.
+
+   From 1024px up the title and month nav share one line, the action buttons
+   sit beside them at a compact size, the instruction line is a single
+   ellipsised line (full text on hover), and --roster-chrome is trimmed to
+   the compact stack so .roster-scroll reaches the bottom of the screen.
+   (The admin web build takes the exact remaining height instead; see
+   AdminWebApp.css.) Phones keep the roomy stacked layout. */
+@media screen and (min-width: 1024px){
+  .pilotroster-tabs{gap:6px;margin-bottom:10px}
+  .pilotroster-tab{padding:7px 12px;font-size:12px}
+
+  .roster-page .module-header.roster-toolbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:0 0 10px;margin-bottom:10px}
+  .roster-toolbar .roster-heading{display:flex;align-items:center;justify-content:flex-start;gap:14px;flex-wrap:wrap}
+  .roster-toolbar .roster-heading h1{font-size:22px;margin:0;line-height:1.1}
+  .roster-toolbar .roster-month-nav{margin:0;gap:6px}
+  .roster-toolbar .header-tools{gap:6px}
+  .roster-toolbar .header-tools button{padding:7px 11px;font-size:12px}
+  .roster-toolbar .roster-search{min-width:150px;padding:7px 10px;font-size:12px}
+
+  .roster-page .roster-note{font-size:10.5px;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* Re-measured after the compaction above (app header + sub tabs + roster
+     tabs + toolbar + hint line), so the max-height leaves the grid the rest
+     of the viewport instead of a fixed slice of it. */
+  .roster-page{--roster-chrome:250px}
+  .roster-page:has(.duty-schedule-table){--roster-chrome:232px}
+}
 
 /* ===================== Light surface =====================================
    The two roster tables sit on a light-grey panel instead of the app's dark
