@@ -1,0 +1,79 @@
+/* Lock screen for the Administration section (web admin build). */
+.admin-tab-gate {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 16px;
+}
+
+.admin-tab-gate-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 28px 24px;
+  border-radius: 14px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  text-align: center;
+}
+
+.admin-tab-gate-icon {
+  font-size: 36px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.admin-tab-gate-card h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.admin-tab-gate-copy {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.admin-tab-gate-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.admin-tab-gate-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.admin-tab-gate-card input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.2));
+  font-size: 15px;
+}
+
+.admin-tab-gate-primary {
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--accent, #1f6feb);
+  color: #fff;
+}
+
+.admin-tab-gate-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin-tab-gate-message {
+  margin: 0;
+  font-size: 13px;
+  color: #c62828;
+}

@@ -25,6 +25,8 @@ import { ADMIN_ALLOWED_EMAILS } from "../config/adminAllowlist.js";
 import AppSidebar from "./AppSidebar.jsx";
 import NavigationIcon from "./NavigationIcon.jsx";
 import { ADMIN_SECTIONS, ADMIN_SCREEN_KEYS, defaultScreenForSection, sectionForScreen } from "./adminNavigation.js";
+import AdminTabGate from "./AdminTabGate.jsx";
+import { ADMIN_TAB_UNLOCK_FLAG } from "./adminTabLock.js";
 import "./WebApp.css";
 import "./AdminWebApp.css";
 import "./AppSidebar.css";
@@ -137,6 +139,11 @@ export default function AdminWebApp() {
   const [showPassword, setShowPassword] = useState(false);
   const [tab, setTab] = useState(() => rememberedTab("avicore_admin_tab", "dashboard", TAB_KEYS));
   const [branding, setBranding] = useState(null);
+  // Administration section lock (see AdminTabGate.jsx). Unlocked per browser
+  // tab; sign-out clears it.
+  const [adminTabUnlocked, setAdminTabUnlocked] = useState(() => {
+    try { return sessionStorage.getItem(ADMIN_TAB_UNLOCK_FLAG) === "1"; } catch { return false; }
+  });
   const [syncStatus, setSyncStatus] = useState({ status: "connecting", lastSyncAt: null, lastError: null });
   // Remember which page is open, so a refresh comes back to it.
   useEffect(() => { rememberTab("avicore_admin_tab", tab); }, [tab]);
@@ -202,6 +209,19 @@ export default function AdminWebApp() {
     if (!session) return;
     getSetting("customer_branding").then((b) => setBranding(b || null)).catch(() => {});
   }, [session]);
+
+  // Signing out (session === null, not the initial undefined) locks the
+  // Administration section again for the next sign-in.
+  useEffect(() => {
+    if (session !== null) return;
+    try { sessionStorage.removeItem(ADMIN_TAB_UNLOCK_FLAG); } catch { /* storage blocked */ }
+    setAdminTabUnlocked(false);
+  }, [session]);
+
+  function handleAdminTabUnlock() {
+    try { sessionStorage.setItem(ADMIN_TAB_UNLOCK_FLAG, "1"); } catch { /* storage blocked: stays unlocked in memory only */ }
+    setAdminTabUnlocked(true);
+  }
 
   async function handleSignIn(e) {
     e.preventDefault();
@@ -314,6 +334,8 @@ export default function AdminWebApp() {
 
   const Active = TABS.find((t) => t.key === tab)?.Component;
   const activeSection = sectionForScreen(tab);
+  // Only the Administration section is locked; the other sections stay open.
+  const adminLocked = activeSection.key === "administration" && !adminTabUnlocked;
 
   const sidebarGroups = [{
     label: "Main",
@@ -382,9 +404,13 @@ export default function AdminWebApp() {
           )}
 
           <main className="web-content">
-            <ErrorBoundary key={tab}>
-              {Active && <Active />}
-            </ErrorBoundary>
+            {adminLocked ? (
+              <AdminTabGate onUnlock={handleAdminTabUnlock} />
+            ) : (
+              <ErrorBoundary key={tab}>
+                {Active && <Active />}
+              </ErrorBoundary>
+            )}
           </main>
 
           {branding?.name && <div className="web-footer">{branding.name}</div>}
