@@ -101,15 +101,27 @@
 }
 
 .admin-shell .web-content {
-  max-width: min(100%, 1760px);
+  max-width: none;
   width: 100%;
   padding: clamp(14px, 2vw, 30px);
-  margin: 0 auto;
+  margin: 0;
+  min-width: 0;
 }
 
 .admin-shell .web-main {
   width: 100%;
   max-width: 100%;
+}
+
+/* Desktop workspace audit: every page gets the full area left by the
+   navigation rail. Keep page-specific cards/forms at their natural width,
+   while allowing table and dashboard layouts to use the wider canvas. */
+@media (min-width: 1025px) {
+  .admin-shell .web-body { min-height: 0; height: 100dvh; }
+  .admin-shell .web-main { min-height: 0; }
+  .admin-shell .web-content { overflow: auto; }
+  .admin-shell .web-content > [class$="-page"] { min-width: 0; }
+  .admin-shell .web-content > .autoimp-page { width: 100%; max-width: none; }
 }
 
 .admin-subtabs {

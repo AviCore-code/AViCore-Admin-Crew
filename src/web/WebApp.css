@@ -178,11 +178,44 @@ html, body, #root { height: 100%; margin: 0; background: var(--acw-bg); color-sc
   .web-header-logout { min-width: 44px; min-height: 44px; }
 }
 
-/* Full-width: pages fill whatever screen the app is opened on instead of
-   being capped to a 960px column with empty space either side on a normal
-   monitor. Capped at 1600px only so text lines don't become unreadably long
-   on an ultra-wide display. */
-.web-content { flex: 1; padding: 24px; max-width: 1600px; width: 100%; margin: 0 auto; }
+/* Full-width workspace: pages can use the space left by the navigation rail
+   on normal and ultra-wide monitors. Individual forms/cards can still set
+   their own readable width where that suits the task. */
+.web-content { flex: 1; padding: 24px; max-width: none; width: 100%; margin: 0; min-width: 0; }
+
+/* Shared desktop toolbar rhythm for Admin and Crew pages. Controls wrap as a
+   clean row when a page has many actions instead of pushing the canvas wider. */
+@media (min-width: 1025px) {
+  .web-content .module-header,
+  .web-content .dashboard-actions,
+  .web-content .stats-actions,
+  .web-content .logbook-actions,
+  .web-content .fatigue-actions,
+  .web-content .header-tools,
+  .web-content .settings-actions,
+  .web-content .bk-actions,
+  .web-content .crewacc-actions,
+  .web-content .autoimp-alert-actions,
+  .web-content .duty-entry-actions,
+  .web-content .trainingdue-preview-actions,
+  .web-content .roster-preview-actions {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .web-content .module-header { align-items: center; }
+  .web-content .header-tools,
+  .web-content .dashboard-actions,
+  .web-content .stats-actions,
+  .web-content .logbook-actions,
+  .web-content .fatigue-actions,
+  .web-content .settings-actions,
+  .web-content .bk-actions,
+  .web-content .crewacc-actions,
+  .web-content .autoimp-alert-actions,
+  .web-content .duty-entry-actions,
+  .web-content .trainingdue-preview-actions,
+  .web-content .roster-preview-actions { align-items: center; gap: 8px; }
+}
 
 .web-footer {
   text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .02em;
