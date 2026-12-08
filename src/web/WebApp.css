@@ -182,6 +182,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--acw-bg); color-sc
    on normal and ultra-wide monitors. Individual forms/cards can still set
    their own readable width where that suits the task. */
 .web-content { flex: 1; padding: 24px; max-width: none; width: 100%; margin: 0; min-width: 0; }
+.web-content > * { min-width: 0; max-width: 100%; }
 
 /* Shared desktop toolbar rhythm for Admin and Crew pages. Controls wrap as a
    clean row when a page has many actions instead of pushing the canvas wider. */
@@ -407,8 +408,48 @@ html[data-crew-screen="contrast"] body { filter: contrast(1.15) brightness(1.06)
   .web-tabbar::-webkit-scrollbar { display: block; height: 4px; }
   .web-tabbar::-webkit-scrollbar-thumb { background: rgba(148, 197, 214, .55); border-radius: 4px; }
   .web-tabbar button { flex: none; padding: 10px 14px; }
-  .web-content { padding: 14px; }
+  .web-content {
+    padding: 10px max(10px, env(safe-area-inset-left)) calc(14px + env(safe-area-inset-bottom));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .web-content .module-header,
+  .web-content .cdash-head { gap: 10px; }
+  .web-content .module-header > *,
+  .web-content .cdash-head > * { min-width: 0; max-width: 100%; }
+  .web-content .header-tools,
+  .web-content .dashboard-actions,
+  .web-content .stats-actions,
+  .web-content .logbook-actions,
+  .web-content .fatigue-actions,
+  .web-content .settings-actions,
+  .web-content .bk-actions,
+  .web-content .crewacc-actions,
+  .web-content .autoimp-alert-actions,
+  .web-content .duty-entry-actions,
+  .web-content .trainingdue-preview-actions,
+  .web-content .roster-preview-actions { width: 100%; min-width: 0; justify-content: flex-start; gap: 8px; }
+  .web-content .header-tools button,
+  .web-content .dashboard-actions button,
+  .web-content .settings-actions button,
+  .web-content .bk-actions button,
+  .web-content .duty-entry-actions button { min-height: 44px; }
+  .web-content input,
+  .web-content select,
+  .web-content textarea { max-width: 100%; }
   .web-login-card { padding: 26px 20px; border-radius: 16px; }
+}
+
+/* iPad/tablet landscape: keep the page navigation in a single compact row,
+   leave the remaining viewport for the active page, and preserve touch-sized
+   controls. The 1024px tablet edge is included. */
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) and (pointer: coarse) {
+  .web-header { flex-wrap: nowrap; gap: 10px; padding-inline: 14px; }
+  .web-header-brand { flex: 0 0 auto; }
+  .web-tabbar { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .web-tabbar button { flex: 0 0 auto; padding-inline: 10px; }
+  .web-content { padding: 14px; }
+  .web-content > * { min-width: 0; }
 }
 
 /* Unsent offline work, surfaced on the login screen - the one place where
