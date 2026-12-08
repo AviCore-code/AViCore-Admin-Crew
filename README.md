@@ -38,16 +38,18 @@ referenced by the mobile entry point, so they don't ship in a Crew build.
 
 ## Building the two variants
 
-This repo currently has the shared `src/` but the original build tooling
-(`package.json`, `vite.config.js`, per-app HTML entry points) was not
-recoverable from the Drive backup (Google Drive rate-limited that folder
-during import). To restore builds:
+## Building the two variants
 
-1. Recreate a Vite (or equivalent) project pointing at `src/`.
-2. Admin build: entry renders the full app (Dashboard, PilotRoster, etc.),
-   uses `public-admin/` as the public dir.
-3. Crew build: entry renders `src/mobile/MobileApp.jsx` only, uses
-   `public-web/` as the public dir.
+Copy `.env.example` to `.env.local` and fill in the values for the target
+deployment, then build the variant you need:
+
+- Admin web: `npm run build:admin` (entry `index-admin.html`, public dir
+  `public-admin/`, output `dist-admin/`).
+- Crew web: `npm run build:web` (entry `index-web.html`, public dir
+  `public-web/`, output `dist-web/`).
+
+Both read the same `src/`. A build made without `VITE_COMPANY_SLUG` lists no
+pilots, because the API scopes every table by company.
 
 ## Notes
 
