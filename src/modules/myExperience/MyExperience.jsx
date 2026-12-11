@@ -13,6 +13,23 @@ const AIRCRAFT_GROUPS = [
 const HELI_GROUPS = ["rotarySingle", "rotaryMulti"];
 const FIXED_GROUPS = ["fixedSingle", "fixedMulti"];
 
+function includeImportedRotorcraftRows(rows, entries, updateDate) {
+  const result = [...rows];
+  const known = new Set(result.map((row) => String(row[0] || "").replace(/\s+/g, "").toUpperCase()));
+  const logged = new Set();
+  for (const entry of entries || []) {
+    if (entry.dutyType !== "flight" || (updateDate && new Date(entry.date) <= updateDate)) continue;
+    for (const type of [entry.aircraftType, ...(entry.legs || []).map((leg) => leg.aircraftType)]) {
+      const normalized = String(type || "").replace(/\s+/g, "").toUpperCase();
+      if (normalized === "R44" || normalized === "R66") logged.add(normalized);
+    }
+  }
+  for (const type of logged) {
+    if (!known.has(type)) result.push([type, "0:00", "0:00", "0:00", "0:00"]);
+  }
+  return result;
+}
+
 export default function MyExperience({
   title = "My Experience",
   description = "Your cumulative flight hours (read-only — editable only by Admin under Pilot Experience). The Current total also includes Daily Duty records flown after the Update date."
@@ -65,7 +82,8 @@ export default function MyExperience({
       setEffectiveUpdate(formatUpdateDate(getEffectiveUpdateDate(rec, entries)));
       const byGroup = {};
       for (const [key] of AIRCRAFT_GROUPS) {
-        const rows = (rec?.experienceBase?.[key] || []).map(normalizeAircraftRow);
+        let rows = (rec?.experienceBase?.[key] || []).map(normalizeAircraftRow);
+        if (key === "rotarySingle") rows = includeImportedRotorcraftRows(rows, entries, c.updateDate);
         byGroup[key] = combineAircraftRows(rows, entries, c.updateDate);
       }
       setCombinedRows(byGroup);

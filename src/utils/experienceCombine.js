@@ -139,17 +139,34 @@ function normalizeType(v) {
   return (v || "").replace(/\s+/g, "").toUpperCase();
 }
 
+function entryRoleHoursForType(entry, type, role) {
+  const typedLegs = (entry?.legs || []).filter((leg) => leg?.aircraftType);
+  if (typedLegs.length) {
+    return typedLegs
+      .filter((leg) => normalizeType(leg.aircraftType) === type)
+      .reduce((sum, leg) => sum + (leg.role === role
+        ? hhmmToDecimal(leg.dayHours) + hhmmToDecimal(leg.nightHours)
+        : 0), 0);
+  }
+  return normalizeType(entryAircraftType(entry)) === type ? roleHours(entry, role) : 0;
+}
+
 export function combineAircraftRows(rows, dutyEntries, updateDate) {
   const since = (dutyEntries || []).filter((e) => e.dutyType === "flight" && (!updateDate || new Date(e.date) > updateDate));
 
   return (rows || []).map((row) => {
     const type = normalizeType(row[0]);
     // No type on the flight (FDT imports) -> the company's type (aircraftType.js).
-    const matching = type ? since.filter((e) => normalizeType(entryAircraftType(e)) === type) : [];
+    const matching = type ? since.filter((e) => {
+      const typedLegs = (e.legs || []).filter((leg) => leg?.aircraftType);
+      return typedLegs.length
+        ? typedLegs.some((leg) => normalizeType(leg.aircraftType) === type)
+        : normalizeType(entryAircraftType(e)) === type;
+    }) : [];
 
-    const addPic = matching.reduce((s, e) => s + roleHours(e, "PIC"), 0);
-    const addPicus = matching.reduce((s, e) => s + roleHours(e, "PICUS"), 0);
-    const addSic = matching.reduce((s, e) => s + roleHours(e, "SIC"), 0);
+    const addPic = matching.reduce((s, e) => s + entryRoleHoursForType(e, type, "PIC"), 0);
+    const addPicus = matching.reduce((s, e) => s + entryRoleHoursForType(e, type, "PICUS"), 0);
+    const addSic = matching.reduce((s, e) => s + entryRoleHoursForType(e, type, "SIC"), 0);
 
     const curPic = hhmmToDecimal(row[1]) + addPic;
     const curPicus = hhmmToDecimal(row[2]) + addPicus;

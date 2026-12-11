@@ -316,7 +316,25 @@ export default function FlightCrewSettingsTab() {
           label="Registrations"
           items={fleet.registrations}
           onChange={(registrations) => setFleet({ ...fleet, registrations })}
-          placeholder="e.g. HS-UOA"
+          placeholder="AW139 / other aircraft"
+        />
+        <ListEditor
+          label="R44 Registrations"
+          items={fleet.registrationsByType?.R44 || []}
+          onChange={(registrations) => setFleet({
+            ...fleet,
+            registrationsByType: { ...fleet.registrationsByType, R44: registrations }
+          })}
+          placeholder="e.g. HS-PDG"
+        />
+        <ListEditor
+          label="R66 Registrations"
+          items={fleet.registrationsByType?.R66 || []}
+          onChange={(registrations) => setFleet({
+            ...fleet,
+            registrationsByType: { ...fleet.registrationsByType, R66: registrations }
+          })}
+          placeholder="e.g. N-9466N"
         />
         <div className="settings-actions">
           <button className="primary" onClick={handleSaveFleet} disabled={savingFleet}>{savingFleet ? "Saving..." : "Save Fleet Configuration"}</button>

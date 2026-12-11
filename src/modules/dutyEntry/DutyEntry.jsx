@@ -3,7 +3,7 @@ import { listExperience, addDutyEntry, listDutyEntriesByPilot, deleteDutyEntry, 
 import DateField, { isoToDisplay } from "../../components/DateField.jsx";
 import { playClick, playOk, playError } from "../../utils/clickSound.js";
 import TimeField from "../../components/TimeField.jsx";
-import { DEFAULT_FLEET_CONFIG, withFleetDefaults } from "../../utils/fleetConfig.js";
+import { DEFAULT_FLEET_CONFIG, registrationsForAircraft, withFleetDefaults } from "../../utils/fleetConfig.js";
 import { DEFAULT_FTL_LIMITS, withFtlDefaults } from "../../utils/ftlLimits.js";
 import { buildDutyPeriods, periodDutyCreditHours, entryToInterval } from "../../utils/dutyPeriods.js";
 import { decimalToHHMM, formatDateTime, STATUS_LABEL, entryDutyHours } from "../../utils/statusCompute.js";
@@ -1031,7 +1031,7 @@ function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlight
               </select>
               <select aria-label={`Flight ${i + 1} registration`} value={leg.registration} onChange={(e) => updateLeg(i, "registration", e.target.value)}>
                 <option value="">—</option>
-                {withCurrentOption(fleet.registrations, leg.registration).map((r) => <option key={r}>{r}</option>)}
+                {withCurrentOption(registrationsForAircraft(fleet, leg.aircraftType), leg.registration).map((r) => <option key={r}>{r}</option>)}
               </select>
               <PilotPicker value={leg.rs} onChange={(v) => updateLeg(i, "rs", v)} pilots={pilots} placeholder="RS" />
               <PilotPicker value={leg.ls} onChange={(v) => updateLeg(i, "ls", v)} pilots={pilots} placeholder="LS" />

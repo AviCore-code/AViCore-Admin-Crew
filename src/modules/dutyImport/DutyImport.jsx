@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { parseAllFdtFiles } from "../../services/fdtImport.js";
-import { replaceDutyEntriesFromFile, removeDutyEntriesBySourceFile, listImportedFdtFiles } from "../../services/desktopDatabase.js";
+import { getSetting, replaceDutyEntriesFromFile, removeDutyEntriesBySourceFile, listImportedFdtFiles } from "../../services/desktopDatabase.js";
+import { withFleetDefaults } from "../../utils/fleetConfig.js";
 import "./DutyImport.css";
 
 export function visibleImportedFiles(files = []) {
@@ -12,7 +13,6 @@ export default function DutyImport() {
   const [uploading, setUploading] = useState(false);
   const [notices, setNotices] = useState([]);
   const [files, setFiles] = useState([]);
-  const [aircraftType, setAircraftType] = useState("");
   const [fullScreen, setFullScreen] = useState(false);
   const [currentFile, setCurrentFile] = useState("");
   const [doneCount, setDoneCount] = useState(0);
@@ -66,7 +66,8 @@ export default function DutyImport() {
     // — this is the expensive CPU work; running concurrently cuts total time
     //   from O(N) sequential to roughly O(max_one_file).
     setCurrentFile("กำลังอ่านไฟล์ทั้งหมด…");
-    const parsed = await parseAllFdtFiles(fileArr);
+    const fleet = withFleetDefaults(await getSetting("fleet_config"));
+    const parsed = await parseAllFdtFiles(fileArr, fleet);
 
     // Phase 2: write to DB one at a time (safe, sequential)
     for (const result of parsed) {
@@ -78,21 +79,16 @@ export default function DutyImport() {
       }
       try {
         const { code, entries } = result;
-        // The source Excel has no aircraft-type column (only tail number),
-        // so every flight entry in this upload is tagged with whatever type
-        // was entered above - correct as long as one _FDT.xlsx file covers
-        // one fleet assignment (validated against real CSU data: PICUS/SIC
-        // increases matched the updated PES PDF exactly when treated this way).
-        const tagged = aircraftType.trim()
-          ? entries.map((e) => (e.dutyType === "flight"
-            ? { ...e, aircraftType: aircraftType.trim(), legs: (e.legs || []).map((l) => ({ ...l, aircraftType: aircraftType.trim() })) }
-            : e))
-          : entries;
-        const dbResult = await replaceDutyEntriesFromFile(code, tagged, range);
+        const dbResult = await replaceDutyEntriesFromFile(code, entries, range);
         const flightCount = entries.filter((e) => e.dutyType === "flight").length;
         const nonFlightCount = entries.length - flightCount;
+        const aircraftTypes = [...new Set(entries
+          .filter((e) => e.dutyType === "flight")
+          .flatMap((e) => [e.aircraftType, ...(e.legs || []).map((leg) => leg.aircraftType)])
+          .filter(Boolean))];
         newNotices.push({
           filename: result.filename, code, flightCount, nonFlightCount,
+          aircraftTypes,
           replaced: dbResult?.removed > 0, removed: dbResult?.removed ?? 0,
           from: dbResult?.from, to: dbResult?.to, limited: !!dbResult?.limited, written: dbResult?.count, ok: true
         });
@@ -150,10 +146,7 @@ export default function DutyImport() {
         {rangeError && <span className="dutyimport-range-error">{rangeError}</span>}
       </div>
 
-      <label className="dutyimport-type">
-        <span>Aircraft Type (the type flown in the file you're about to upload)</span>
-        <input value={aircraftType} onChange={(e) => setAircraftType(e.target.value)} placeholder="e.g. AW139" />
-      </label>
+      <p className="dutyimport-type">Aircraft type is detected from each Logbook registration using Settings &gt; Fleet Configuration. The detected type is used in Pilot Experience totals.</p>
 
       <div
         className={`dutyimport-dropzone${dragOver ? " over" : ""}${uploading ? " busy" : ""}`}
@@ -198,6 +191,7 @@ export default function DutyImport() {
                       ? `${n.filename} — deleted ${n.removed ?? 0} entries`
                       : <>
                           {n.filename} — Flight {n.flightCount} · Non-Flight {n.nonFlightCount}
+                          {n.aircraftTypes?.length ? ` · Aircraft: ${n.aircraftTypes.join(", ")}` : ""}
                           {n.limited
                             ? ` · ${n.from} → ${n.to} only: removed ${n.removed ?? 0} old, wrote ${n.written ?? 0}`
                             : n.replaced ? ` · removed ${n.removed} old Daily Duty entries, file covers ${n.from} → ${n.to}` : ""}
@@ -225,7 +219,7 @@ export default function DutyImport() {
                 <span className="dutyimport-code">{f.code}</span>
                 <span className="dutyimport-detail">
                   {f.filename} — Flight {f.flightCount} · Non-Flight {f.nonFlightCount}
-                  {f.aircraftType ? ` · Type: ${f.aircraftType}` : " · Type: (not specified)"}
+                  {f.aircraftTypes?.length ? ` · Type: ${f.aircraftTypes.join(", ")}` : f.aircraftType ? ` · Type: ${f.aircraftType}` : " · Type: (not specified)"}
                 </span>
                 <button onClick={() => handleRemove(f)}>Remove</button>
               </div>

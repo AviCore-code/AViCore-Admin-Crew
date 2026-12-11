@@ -342,11 +342,14 @@ export async function listImportedFdtFiles() {
     for (const e of entries) {
       if (!e.sourceFile) continue;
       const gkey = `${e.pilotCode} ${e.sourceFile}`;
-      if (!groups.has(gkey)) groups.set(gkey, { code: e.pilotCode, filename: e.sourceFile, flightCount: 0, nonFlightCount: 0, aircraftType: "", importedAt: null });
+      if (!groups.has(gkey)) groups.set(gkey, { code: e.pilotCode, filename: e.sourceFile, flightCount: 0, nonFlightCount: 0, aircraftType: "", aircraftTypes: [], importedAt: null });
       const g = groups.get(gkey);
       if (e.dutyType === "flight") {
         g.flightCount++;
         if (!g.aircraftType && e.aircraftType) g.aircraftType = e.aircraftType;
+        for (const type of [e.aircraftType, ...(e.legs || []).map((leg) => leg.aircraftType)].filter(Boolean)) {
+          if (!g.aircraftTypes.includes(type)) g.aircraftTypes.push(type);
+        }
       } else {
         g.nonFlightCount++;
       }

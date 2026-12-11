@@ -1,5 +1,6 @@
 import { buildFdtLegs, hhmmToMin, minToHHMM } from "./fdtLegs.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../utils/aircraftType.js";
+import { DEFAULT_FLEET_CONFIG, aircraftTypeForRegistration } from "../utils/fleetConfig.js";
 
 // xlsx is a heavy library (~800 KB uncompressed). We load it lazily so it
 // doesn't inflate the initial JS bundle that every page load pays for.
@@ -63,7 +64,7 @@ function normalizeNonFlightType(raw) {
   return NON_FLIGHT_TYPES.includes(raw) ? raw : "Other";
 }
 
-function readLogbookByDate(workbook) {
+function readLogbookByDate(workbook, fleetConfig = DEFAULT_FLEET_CONFIG) {
   const logWs = workbook.Sheets["Logbook"];
   const logByDate = {};
   if (!logWs || !logWs["!ref"]) return logByDate;
@@ -73,6 +74,7 @@ function readLogbookByDate(workbook) {
     if (typeof dRaw !== "number") continue;
     const flightType = cellText(logWs, r, 1);
     const registration = cellText(logWs, r, 2);
+    const aircraftType = aircraftTypeForRegistration(registration, fleetConfig) || DEFAULT_AIRCRAFT_TYPE;
     const h = (c) => cellHourOfDay(logWs, r, c) || 0;
     // Exact H:MM of a time cell (h() rounds to 0.01h and can drift a minute).
     const hm = (c) => { const v = cellVal(logWs, r, c); return minToHHMM(typeof v === "number" ? Math.round(v * 1440) : 0); };
@@ -107,6 +109,7 @@ function readLogbookByDate(workbook) {
       .map(([a, b]) => ({ rs: cellText(logWs, r, a).toUpperCase(), ls: cellText(logWs, r, b).toUpperCase() }))
       .filter((f) => f.rs || f.ls);
     logByDate[key] = {
+      aircraftType,
       crew: [...(logByDate[key]?.crew || []), ...crew],
       flightType: flightType || "Revenue Flight", registration, route: cellText(logWs, r, 9),
       roles: roles.length ? roles : [{ role: "PIC", dayHours: "0:00", nightHours: "0:00" }],
@@ -138,12 +141,12 @@ function readLogbookByDate(workbook) {
   return logByDate;
 }
 
-export function parseFdtExcelToEntries(filename, workbook) {
+export function parseFdtExcelToEntries(filename, workbook, fleetConfig = DEFAULT_FLEET_CONFIG) {
   const code = filename.slice(0, 3).toUpperCase();
   const ws = workbook.Sheets["DT"];
   if (!ws || !ws["!ref"]) throw new Error(`Sheet "DT" not found in file ${filename}`);
   const range = _resolvedXLSX.utils.decode_range(ws["!ref"]);
-  const logByDate = readLogbookByDate(workbook);
+  const logByDate = readLogbookByDate(workbook, fleetConfig);
 
   const entries = [];
   let seq = 0;
@@ -212,7 +215,7 @@ export function parseFdtExcelToEntries(filename, workbook) {
         pilotCode: code, dutyType: "flight", date: dateKey,
         // The Excel has no type column: the company's type (aircraftType.js) -
         // without it Pilot Experience Summary dropped these hours (21 Nov 2026).
-        flightType: lbData.flightType || "Revenue Flight", aircraftType: DEFAULT_AIRCRAFT_TYPE, registration: lbData.registration || "", route: lbData.route || "",
+        flightType: lbData.flightType || "Revenue Flight", aircraftType: lbData.aircraftType || DEFAULT_AIRCRAFT_TYPE, registration: lbData.registration || "", route: lbData.route || "",
         schDep: hourToHHMM(schDep || 0), stop: hourToHHMM(stop || 0),
         // Column 16 in the source sheet is Crew Number. Deliberately NOT
         // imported: nothing reads it, and the Fatigue Monitor derives the Crew
@@ -222,7 +225,7 @@ export function parseFdtExcelToEntries(filename, workbook) {
         crew: lbData.crew || [],
         totalFlightTime: minToHHMM(totalMinutes),
         roles,
-        legs: legs.map((l) => ({ ...l, aircraftType: l.aircraftType || DEFAULT_AIRCRAFT_TYPE })), legsSplit: split,
+        legs: legs.map((l) => ({ ...l, aircraftType: aircraftTypeForRegistration(l.registration, fleetConfig) || lbData.aircraftType || DEFAULT_AIRCRAFT_TYPE })), legsSplit: split,
         ifrHours: lbData.ifrHours || "0:00", ifrRulesHours: lbData.ifrRulesHours || "0:00", onshoreHours: lbData.onshoreHours || "0:00", offshoreHours: lbData.offshoreHours || "0:00",
         toDay: lbData.toDay ?? 0, toNight: lbData.toNight ?? 0, landDay: lbData.landDay ?? 0, landNight: lbData.landNight ?? 0, iApp: lbData.iApp ?? 0,
         source: "excel", sourceFile: filename, seq: seq++
@@ -233,12 +236,12 @@ export function parseFdtExcelToEntries(filename, workbook) {
   return { code, entries };
 }
 
-export async function parseFdtExcelFileToEntries(file) {
+export async function parseFdtExcelFileToEntries(file, fleetConfig = DEFAULT_FLEET_CONFIG) {
   const XLSX = await getXLSX();
   _resolvedXLSX = XLSX;
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array" });
-  return parseFdtExcelToEntries(file.name, wb);
+  return parseFdtExcelToEntries(file.name, wb, fleetConfig);
 }
 
 /**
@@ -251,7 +254,7 @@ export async function parseFdtExcelFileToEntries(file) {
  * xlsx is lazy-loaded once and reused for every file in the batch, so
  * only the first file pays the ~20 ms dynamic-import overhead.
  */
-export async function parseAllFdtFiles(files) {
+export async function parseAllFdtFiles(files, fleetConfig = DEFAULT_FLEET_CONFIG) {
   // Warm up xlsx once before kicking off parallel parse
   const XLSX = await getXLSX();
   _resolvedXLSX = XLSX;
@@ -261,7 +264,7 @@ export async function parseAllFdtFiles(files) {
       try {
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
-        const { code, entries } = parseFdtExcelToEntries(file.name, wb);
+        const { code, entries } = parseFdtExcelToEntries(file.name, wb, fleetConfig);
         return { filename: file.name, code, entries };
       } catch (err) {
         return { filename: file.name, error: err.message ?? String(err) };

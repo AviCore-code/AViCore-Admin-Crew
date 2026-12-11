@@ -952,9 +952,15 @@ export async function listImportedFdtFiles() {
     // visible somewhere it can be removed.
     const sourceFile = e.sourceFile || MANUAL_SOURCE;
     const gkey = `${r.pilot_code} ${sourceFile}`;
-    if (!groups.has(gkey)) groups.set(gkey, { code: r.pilot_code, filename: sourceFile, manual: !e.sourceFile, flightCount: 0, nonFlightCount: 0, aircraftType: "", importedAt: null });
+    if (!groups.has(gkey)) groups.set(gkey, { code: r.pilot_code, filename: sourceFile, manual: !e.sourceFile, flightCount: 0, nonFlightCount: 0, aircraftType: "", aircraftTypes: [], importedAt: null });
     const g = groups.get(gkey);
-    if (e.dutyType === "flight") { g.flightCount++; if (!g.aircraftType && e.aircraftType) g.aircraftType = e.aircraftType; }
+    if (e.dutyType === "flight") {
+      g.flightCount++;
+      if (!g.aircraftType && e.aircraftType) g.aircraftType = e.aircraftType;
+      for (const type of [e.aircraftType, ...(e.legs || []).map((leg) => leg.aircraftType)].filter(Boolean)) {
+        if (!g.aircraftTypes.includes(type)) g.aircraftTypes.push(type);
+      }
+    }
     else g.nonFlightCount++;
   }
   return [...groups.values()];

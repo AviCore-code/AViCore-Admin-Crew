@@ -1,17 +1,54 @@
-// Fleet roster (aircraft types + tail registrations), company-editable at
-// Settings > Fleet Configuration. Separate from ftl_limits since this is
-// fleet data, not a regulatory FTL number - stored under its own
-// "fleet_config" app_settings key so it doesn't clutter that file, but
-// synced the same way (via getSetting/saveSetting) to every machine.
+// Fleet roster (aircraft types + tail registrations). Company-editable at
+// Settings > Fleet Configuration and synced to every device.
 export const DEFAULT_FLEET_CONFIG = {
-  aircraftTypes: ["AW139"],
-  registrations: []
+  schemaVersion: 2,
+  aircraftTypes: ["AW139", "R44", "R66"],
+  registrations: [],
+  registrationsByType: {
+    R44: ["HS-PDG", "N-9081N"],
+    R66: ["N-9466N"]
+  }
 };
 
 export function withFleetDefaults(saved) {
   if (!saved) return DEFAULT_FLEET_CONFIG;
+
+  // Upgrade existing installations once. After Fleet Configuration is saved
+  // with schemaVersion 2, users can remove or change these entries normally.
+  if ((saved.schemaVersion || 0) < 2) {
+    return {
+      ...saved,
+      schemaVersion: 2,
+      aircraftTypes: [...new Set([...(saved.aircraftTypes || []), "AW139", "R44", "R66"])],
+      registrations: saved.registrations || [],
+      registrationsByType: {
+        ...(saved.registrationsByType || {}),
+        R44: [...new Set([...(saved.registrationsByType?.R44 || []), "HS-PDG", "N-9081N"])],
+        R66: [...new Set([...(saved.registrationsByType?.R66 || []), "N-9466N"])]
+      }
+    };
+  }
+
   return {
+    ...DEFAULT_FLEET_CONFIG,
+    ...saved,
     aircraftTypes: saved.aircraftTypes?.length ? saved.aircraftTypes : DEFAULT_FLEET_CONFIG.aircraftTypes,
-    registrations: saved.registrations || DEFAULT_FLEET_CONFIG.registrations
+    registrations: saved.registrations || DEFAULT_FLEET_CONFIG.registrations,
+    registrationsByType: saved.registrationsByType || DEFAULT_FLEET_CONFIG.registrationsByType
   };
+}
+
+export function registrationsForAircraft(fleet, aircraftType) {
+  return fleet?.registrationsByType?.[aircraftType] || fleet?.registrations || [];
+}
+
+const normalizeRegistration = (value) => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export function aircraftTypeForRegistration(registration, fleet = DEFAULT_FLEET_CONFIG) {
+  const wanted = normalizeRegistration(registration);
+  if (!wanted) return "";
+  for (const [type, registrations] of Object.entries(fleet?.registrationsByType || {})) {
+    if ((registrations || []).some((item) => normalizeRegistration(item) === wanted)) return type;
+  }
+  return "";
 }
