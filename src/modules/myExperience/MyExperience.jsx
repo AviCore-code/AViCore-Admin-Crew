@@ -21,7 +21,7 @@ function includeImportedRotorcraftRows(rows, entries, updateDate) {
     if (entry.dutyType !== "flight" || (updateDate && new Date(entry.date) <= updateDate)) continue;
     for (const type of [entry.aircraftType, ...(entry.legs || []).map((leg) => leg.aircraftType)]) {
       const normalized = String(type || "").replace(/\s+/g, "").toUpperCase();
-      if (normalized === "R44" || normalized === "R66") logged.add(normalized);
+      if (normalized === "R66") logged.add(normalized);
     }
   }
   for (const type of logged) {

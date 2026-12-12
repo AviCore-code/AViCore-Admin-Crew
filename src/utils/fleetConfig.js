@@ -1,11 +1,10 @@
 // Fleet roster (aircraft types + tail registrations). Company-editable at
 // Settings > Fleet Configuration and synced to every device.
 export const DEFAULT_FLEET_CONFIG = {
-  schemaVersion: 2,
-  aircraftTypes: ["AW139", "R44", "R66"],
+  schemaVersion: 3,
+  aircraftTypes: ["AW139", "R66"],
   registrations: [],
   registrationsByType: {
-    R44: ["HS-PDG", "N-9081N"],
     R66: ["N-9466N"]
   }
 };
@@ -13,18 +12,21 @@ export const DEFAULT_FLEET_CONFIG = {
 export function withFleetDefaults(saved) {
   if (!saved) return DEFAULT_FLEET_CONFIG;
 
-  // Upgrade existing installations once. After Fleet Configuration is saved
-  // with schemaVersion 2, users can remove or change these entries normally.
-  if ((saved.schemaVersion || 0) < 2) {
+  // Upgrade existing installations once. Schema 3 drops R44 (type and its
+  // registrations) from configurations saved by earlier versions; after that,
+  // users can add or remove entries normally in Fleet Configuration.
+  if ((saved.schemaVersion || 0) < 3) {
+    const registrationsByType = { ...(saved.registrationsByType || {}) };
+    delete registrationsByType.R44;
     return {
       ...saved,
-      schemaVersion: 2,
-      aircraftTypes: [...new Set([...(saved.aircraftTypes || []), "AW139", "R44", "R66"])],
+      schemaVersion: 3,
+      aircraftTypes: [...new Set([...(saved.aircraftTypes || []), "AW139", "R66"])]
+        .filter((type) => type !== "R44"),
       registrations: saved.registrations || [],
       registrationsByType: {
-        ...(saved.registrationsByType || {}),
-        R44: [...new Set([...(saved.registrationsByType?.R44 || []), "HS-PDG", "N-9081N"])],
-        R66: [...new Set([...(saved.registrationsByType?.R66 || []), "N-9466N"])]
+        ...registrationsByType,
+        R66: [...new Set([...(registrationsByType.R66 || []), "N-9466N"])]
       }
     };
   }

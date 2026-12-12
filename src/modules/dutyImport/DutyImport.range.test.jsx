@@ -11,6 +11,7 @@ vi.mock("../../services/fdtImport.js", () => ({
   parseAllFdtFiles: vi.fn(async () => [{ filename: "KPO_FDT.xlsx", code: "KPO", entries: [{ date: "2026-11-10", dutyType: "flight" }] }]),
 }));
 vi.mock("../../services/desktopDatabase.js", () => ({
+  getSetting: vi.fn(async () => null),
   replaceDutyEntriesFromFile: mocks.replace,
   removeDutyEntriesBySourceFile: vi.fn(),
   listImportedFdtFiles: vi.fn(async () => []),
