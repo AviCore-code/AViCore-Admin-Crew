@@ -16,13 +16,16 @@ export function withFleetDefaults(saved) {
   // registrations) from configurations saved by earlier versions; after that,
   // users can add or remove entries normally in Fleet Configuration.
   if ((saved.schemaVersion || 0) < 3) {
-    const registrationsByType = { ...(saved.registrationsByType || {}) };
-    delete registrationsByType.R44;
+    // Saved values may be spelled "R44" or "R-44".
+    const isR44 = (type) => String(type || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase() === "R44";
+    const registrationsByType = Object.fromEntries(
+      Object.entries(saved.registrationsByType || {}).filter(([type]) => !isR44(type))
+    );
     return {
       ...saved,
       schemaVersion: 3,
       aircraftTypes: [...new Set([...(saved.aircraftTypes || []), "AW139", "R66"])]
-        .filter((type) => type !== "R44"),
+        .filter((type) => !isR44(type)),
       registrations: saved.registrations || [],
       registrationsByType: {
         ...registrationsByType,
