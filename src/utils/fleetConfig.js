@@ -26,8 +26,12 @@ export function withFleetDefaults(saved) {
   // spelling (earlier versions saved "R-44") and keeps R66; after that, users
   // can add or remove entries normally in Fleet Configuration.
   if ((saved.schemaVersion || 0) < 4) {
-    const aircraftTypes = [...new Set([...(saved.aircraftTypes || []), "AW139", "R44", "R66"]
-      .map(canonicalAircraftType))];
+    const baseTypes = ["AW139", "R44", "R66"];
+    const savedTypes = [...new Set((saved.aircraftTypes || []).map(canonicalAircraftType))];
+    const aircraftTypes = [
+      ...baseTypes,
+      ...savedTypes.filter((type) => !baseTypes.includes(type))
+    ];
     const registrationsByType = { ...(saved.registrationsByType || {}) };
     const legacyR44 = Object.keys(registrationsByType)
       .filter((type) => type !== "R44" && canonicalAircraftType(type) === "R44");

@@ -39,6 +39,15 @@ describe("fleet configuration defaults", () => {
     });
   });
 
+  it("lists the three company types in order even if the saved order differs", () => {
+    const upgraded = withFleetDefaults({
+      schemaVersion: 3,
+      aircraftTypes: ["R66", "AW139"],
+      registrationsByType: {}
+    });
+    expect(upgraded.aircraftTypes).toEqual(["AW139", "R44", "R66"]);
+  });
+
   it("keeps entries the company changes after the upgrade", () => {
     const saved = { schemaVersion: 4, aircraftTypes: ["AW139", "R66"], registrationsByType: {} };
     expect(withFleetDefaults(saved).aircraftTypes).toEqual(["AW139", "R66"]);
