@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { exportLogbookPdf, listExperience, loadExperience, listDutyEntriesByPilot, getSetting, getPreferredPilotCode, isSinglePilotDevice, isDemoSession } from "../../services/desktopDatabase.js";
 import { combineExperience, combineAircraftRows, combineSpecialty, sumCombinedTotal, decimalToHHMM, getEffectiveUpdateDate, formatUpdateDate } from "../../utils/experienceCombine.js";
 import { normalizeAircraftRow } from "../../utils/timeMath.js";
+import { canonicalAircraftType } from "../../utils/fleetConfig.js";
 import "./MyExperience.css";
 
 const AIRCRAFT_GROUPS = [
@@ -20,8 +21,8 @@ function includeImportedRotorcraftRows(rows, entries, updateDate) {
   for (const entry of entries || []) {
     if (entry.dutyType !== "flight" || (updateDate && new Date(entry.date) <= updateDate)) continue;
     for (const type of [entry.aircraftType, ...(entry.legs || []).map((leg) => leg.aircraftType)]) {
-      const normalized = String(type || "").replace(/\s+/g, "").toUpperCase();
-      if (normalized === "R66") logged.add(normalized);
+      const normalized = String(canonicalAircraftType(type) || "").replace(/\s+/g, "").toUpperCase();
+      if (normalized === "R44" || normalized === "R66") logged.add(normalized);
     }
   }
   for (const type of logged) {

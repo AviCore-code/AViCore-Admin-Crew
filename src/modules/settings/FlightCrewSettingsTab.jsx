@@ -310,13 +310,22 @@ export default function FlightCrewSettingsTab() {
           label="Aircraft Types"
           items={fleet.aircraftTypes}
           onChange={(aircraftTypes) => setFleet({ ...fleet, aircraftTypes })}
-          placeholder="e.g. AW139"
+          placeholder="e.g. AW139, R44"
         />
         <ListEditor
           label="Registrations"
           items={fleet.registrations}
           onChange={(registrations) => setFleet({ ...fleet, registrations })}
           placeholder="AW139 / other aircraft"
+        />
+        <ListEditor
+          label="R44 Registrations"
+          items={fleet.registrationsByType?.R44 || []}
+          onChange={(registrations) => setFleet({
+            ...fleet,
+            registrationsByType: { ...fleet.registrationsByType, R44: registrations }
+          })}
+          placeholder="e.g. HS-PDG"
         />
         <ListEditor
           label="R66 Registrations"

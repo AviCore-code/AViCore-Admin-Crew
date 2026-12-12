@@ -3,7 +3,7 @@ import { listExperience, addDutyEntry, listDutyEntriesByPilot, deleteDutyEntry, 
 import DateField, { isoToDisplay } from "../../components/DateField.jsx";
 import { playClick, playOk, playError } from "../../utils/clickSound.js";
 import TimeField from "../../components/TimeField.jsx";
-import { DEFAULT_FLEET_CONFIG, registrationsForAircraft, withFleetDefaults } from "../../utils/fleetConfig.js";
+import { DEFAULT_FLEET_CONFIG, canonicalAircraftType, registrationsForAircraft, withFleetDefaults } from "../../utils/fleetConfig.js";
 import { DEFAULT_FTL_LIMITS, withFtlDefaults } from "../../utils/ftlLimits.js";
 import { buildDutyPeriods, periodDutyCreditHours, entryToInterval } from "../../utils/dutyPeriods.js";
 import { decimalToHHMM, formatDateTime, STATUS_LABEL, entryDutyHours } from "../../utils/statusCompute.js";
@@ -94,11 +94,11 @@ function legsFromEntry(entry) {
     // Legs saved before Flight Type moved onto each flight carry none - they
     // all flew the entry's one type.
     // FDT imports leave A/C Type blank (the Excel has none) - default it.
-    return entry.legs.map((l) => ({ ...l, flightType: l.flightType || entry.flightType || FLIGHT_TYPES[0], aircraftType: l.aircraftType || entry.aircraftType || DEFAULT_AIRCRAFT_TYPE }));
+    return entry.legs.map((l) => ({ ...l, flightType: l.flightType || entry.flightType || FLIGHT_TYPES[0], aircraftType: canonicalAircraftType(l.aircraftType || entry.aircraftType || DEFAULT_AIRCRAFT_TYPE) }));
   }
   return [{
     flightType: entry.flightType || FLIGHT_TYPES[0],
-    aircraftType: entry.aircraftType || DEFAULT_AIRCRAFT_TYPE,
+    aircraftType: canonicalAircraftType(entry.aircraftType || DEFAULT_AIRCRAFT_TYPE),
     registration: entry.registration || "",
     rs: "", ls: "",
     route: entry.route || ""
@@ -939,7 +939,7 @@ function flightSummary(e) {
   const ft = `FT ${e.totalFlightTime || "0:00"}`;
   if (!legs || legs.length === 1) {
     const l = legs?.[0] || {};
-    return `${l.flightType || e.flightType} · ${l.aircraftType || e.aircraftType || "-"} (${l.registration || e.registration || "-"}) · ${l.route || e.route || "-"} · ${ft}`;
+    return `${l.flightType || e.flightType} · ${canonicalAircraftType(l.aircraftType || e.aircraftType) || "-"} (${l.registration || e.registration || "-"}) · ${l.route || e.route || "-"} · ${ft}`;
   }
   const parts = legs.map((l, i) => `${i + 1}) ${(l.flightType || e.flightType || "").replace(/ Flight$/, "")} ${l.registration || "-"} ${l.route || "-"}`);
   return `${legs.length} flights (${entryFlightTypes(e).join(" / ")}) · ${parts.join(" · ")} · ${ft}`;
@@ -1026,8 +1026,8 @@ function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlight
               <select aria-label={`Flight ${i + 1} type`} value={leg.flightType || FLIGHT_TYPES[0]} onChange={(e) => updateLeg(i, "flightType", e.target.value)}>
                 {withCurrentOption(FLIGHT_TYPES, leg.flightType).map((t) => <option key={t}>{t}</option>)}
               </select>
-              <select aria-label={`Flight ${i + 1} aircraft type`} value={leg.aircraftType} onChange={(e) => updateLeg(i, "aircraftType", e.target.value)}>
-                {withCurrentOption(fleet.aircraftTypes, leg.aircraftType).map((t) => <option key={t}>{t}</option>)}
+              <select aria-label={`Flight ${i + 1} aircraft type`} value={canonicalAircraftType(leg.aircraftType)} onChange={(e) => updateLeg(i, "aircraftType", e.target.value)}>
+                {withCurrentOption(fleet.aircraftTypes, canonicalAircraftType(leg.aircraftType)).map((t) => <option key={t}>{t}</option>)}
               </select>
               <select aria-label={`Flight ${i + 1} registration`} value={leg.registration} onChange={(e) => updateLeg(i, "registration", e.target.value)}>
                 <option value="">—</option>
