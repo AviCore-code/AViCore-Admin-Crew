@@ -1,7 +1,8 @@
 # AviCore Auto Import - office PC sync (Windows Task Scheduler, every 5 minutes).
 #
 # Sends the FDT / roster / training Excel files that changed since the last run
-# to the AviCore VPS, which imports them 24 hours a day (avicore-autoimport
+# (and the AW139 Flight Planner master workbook, when that is set up) to the
+# AviCore VPS, which imports them 24 hours a day (avicore-autoimport
 # service). Which files to send is set on the AviCore Admin "Auto Import" page;
 # the VPS publishes those paths as .pc-config.json in the upload folder and this
 # script reads them from there each run.
@@ -53,8 +54,11 @@ try {
   # settings - and the current version of these PC scripts (self-update).
   $cfgLocal = Join-Path $Work "pc-config.json"
   $verNew = Join-Path $Work "version.txt"
-  foreach ($f in @($cfgLocal, $verNew)) { if (Test-Path $f) { Remove-Item $f -Force } }
-  $r = Invoke-Sftp @(("-get .pc-scripts/version.txt " + (Q $verNew)), ("get .pc-config.json " + (Q $cfgLocal)))
+  # AW139 Flight Planner Auto Import publishes its own file (the UOA master
+  # workbook) here; it is optional - missing until that service is installed.
+  $cfgAw139 = Join-Path $Work "pc-config-aw139.json"
+  foreach ($f in @($cfgLocal, $verNew, $cfgAw139)) { if (Test-Path $f) { Remove-Item $f -Force } }
+  $r = Invoke-Sftp @(("-get .pc-scripts/version.txt " + (Q $verNew)), ("-get .pc-config-aw139.json " + (Q $cfgAw139)), ("get .pc-config.json " + (Q $cfgLocal)))
 
   $verLocal = Join-Path $Base "version.txt"
   $vNew = if (Test-Path $verNew) { (Get-Content $verNew -Raw).Trim() } else { "" }
@@ -87,6 +91,13 @@ try {
   }
   foreach ($p in @($cfg.paths.staff)) {
     if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { $wanted += [pscustomobject]@{ key = "staff"; file = (Get-Item -LiteralPath $p) } }
+  }
+  if (Test-Path $cfgAw139) {
+    try {
+      $aw = Get-Content $cfgAw139 -Raw -Encoding UTF8 | ConvertFrom-Json
+      $p = $aw.paths.aw139
+      if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { $wanted += [pscustomobject]@{ key = "aw139"; file = (Get-Item -LiteralPath $p) } } elseif ($p) { Write-Log "AW139 master workbook not found: $p" }
+    } catch { Write-Log "Bad .pc-config-aw139.json: $($_.Exception.Message)" }
   }
 
   # 2. Only what changed since the last successful send.
