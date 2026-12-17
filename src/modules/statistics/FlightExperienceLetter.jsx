@@ -123,8 +123,8 @@ export default function FlightExperienceLetter() {
   return (
     <div className="fel-page">
       <div className="fel-form no-print">
-        <fieldset>
-          <legend>นักบินที่ถูกรับรอง</legend>
+        <section className="fel-card">
+          <div className="fel-card-title">นักบินที่ถูกรับรอง</div>
           <label>Pilot
             <select value={code} onChange={(e) => setCode(e.target.value)}>
               <option value="">— Select pilot —</option>
@@ -149,10 +149,10 @@ export default function FlightExperienceLetter() {
               {(types.length ? types : [DEFAULT_AIRCRAFT_TYPE]).map((t) => <option key={t}>{t}</option>)}
             </select>
           </label>
-        </fieldset>
+        </section>
 
-        <fieldset>
-          <legend>ผู้รับรอง</legend>
+        <section className="fel-card">
+          <div className="fel-card-title">ผู้รับรอง</div>
           <label>คำนำหน้า
             <select value={certifier.title} onChange={(e) => setCertifier({ ...certifier, title: e.target.value })}>
               {THAI_TITLES.map((t) => <option key={t}>{t}</option>)}
@@ -165,10 +165,10 @@ export default function FlightExperienceLetter() {
           <label className="wide">ตำแหน่ง
             <input value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })} />
           </label>
-        </fieldset>
+        </section>
 
-        <fieldset>
-          <legend>หนังสือ</legend>
+        <section className="fel-card">
+          <div className="fel-card-title">หนังสือ</div>
           <label>ที่ (เลขที่หนังสือ)
             <input value={letterNo} onChange={(e) => setLetterNo(e.target.value)} />
           </label>
@@ -183,7 +183,7 @@ export default function FlightExperienceLetter() {
               {busy ? "Preparing…" : "Download Word (.docx)"}
             </button>
           </div>
-        </fieldset>
+        </section>
       </div>
 
       {msg && <div className="settings-msg no-print">{msg}</div>}
