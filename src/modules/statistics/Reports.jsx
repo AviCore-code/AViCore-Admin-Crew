@@ -3,16 +3,20 @@ import FdtStatistics from "./FdtStatistics.jsx";
 import FtMonthlyHr from "./FtMonthlyHr.jsx";
 import DtWorkHr from "./DtWorkHr.jsx";
 import PairCheck from "./PairCheck.jsx";
+import FlightExperienceLetter from "./FlightExperienceLetter.jsx";
 import "./FtMonthlyHr.css";
 
 // Admin → Reports → Statistics & Reports: the FDT & Fatigue statistics, and
 // FT Monthly for HR (each pilot's flight time per day for the pay run), and
-// DT Work for HR (roster days worked / overtime per pilot).
+// DT Work for HR (roster days worked / overtime per pilot), and the A.5
+// Flight Experience Letter for CAAT.
 const VIEWS = [
   { key: "stats", label: "📈 Statistics", Component: FdtStatistics },
   { key: "hr", label: "🧾 FT Monthly for HR", Component: FtMonthlyHr },
   { key: "dt", label: "🗓️ DT Work for HR", Component: DtWorkHr },
-  { key: "pair", label: "👥 Pair Check", Component: PairCheck }
+  { key: "pair", label: "👥 Pair Check", Component: PairCheck },
+  // A.5 letter to CAAT certifying a pilot's flight experience (Word template).
+  { key: "letter", label: "📝 Flight Experience Letter (A.5)", Component: FlightExperienceLetter }
 ];
 const KEY = "avicore_reports_view";
 

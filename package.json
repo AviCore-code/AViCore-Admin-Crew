@@ -1,7 +1,7 @@
 {
   "name": "avicore-crew",
   "productName": "AviCore Crew",
-  "version": "1.0.412",
+  "version": "1.0.413",
   "description": "AviCore Crew Flight Operations Web Application",
   "author": "Captain Weera",
   "license": "MIT",
@@ -42,6 +42,7 @@
     "firebase": "^12.16.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "nodemailer": "^9.0.3",
     "pdfjs-dist": "3.11.174",
     "react": "^19.0.0",
