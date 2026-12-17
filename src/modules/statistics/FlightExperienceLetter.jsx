@@ -8,6 +8,7 @@ import {
 import { buildLetterDocx, downloadBlob } from "./flightExperienceLetterDocx.js";
 import "./FlightExperienceLetter.css";
 
+// Every field but Pilot can be typed freely (lists are suggestions only).
 // Reports → Flight Experience Letter: the A.5 "Certified letter from AOC for
 // Flight Experiences" sent to CAAT. The admin picks the pilot and types who
 // certifies it; the licence number and every hour figure come from AviCore
@@ -132,10 +133,7 @@ export default function FlightExperienceLetter() {
             </select>
           </label>
           <label>คำนำหน้า
-            <select value={pilotName.title} onChange={(e) => setPilotName({ ...pilotName, title: e.target.value })}>
-              <option value="">—</option>
-              {THAI_TITLES.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            <input value={pilotName.title} onChange={(e) => setPilotName({ ...pilotName, title: e.target.value })} list="fel-titles" placeholder="—" />
           </label>
           <label className="wide">ชื่อ-สกุล (จาก AviCore — แก้ได้)
             <input value={pilotName.name} onChange={(e) => setPilotName({ ...pilotName, name: e.target.value })} placeholder="Pilot name" />
@@ -145,27 +143,24 @@ export default function FlightExperienceLetter() {
             <datalist id="fel-roles">{[...new Set(Object.values(PILOT_ROLES))].map((r) => <option key={r} value={r} />)}</datalist>
           </label>
           <label>แบบอากาศยาน
-            <select value={aircraftType} onChange={(e) => setAircraftType(e.target.value)}>
-              {(types.length ? types : [DEFAULT_AIRCRAFT_TYPE]).map((t) => <option key={t}>{t}</option>)}
-            </select>
+            <input value={aircraftType} onChange={(e) => setAircraftType(e.target.value)} list="fel-types" />
+            <datalist id="fel-types">{(types.length ? types : [DEFAULT_AIRCRAFT_TYPE]).map((t) => <option key={t} value={t} />)}</datalist>
           </label>
         </section>
 
         <section className="fel-card">
           <div className="fel-card-title">ผู้รับรอง</div>
           <label>คำนำหน้า
-            <select value={certifier.title} onChange={(e) => setCertifier({ ...certifier, title: e.target.value })}>
-              {THAI_TITLES.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            <input value={certifier.title} onChange={(e) => setCertifier({ ...certifier, title: e.target.value })} list="fel-titles" />
+            <datalist id="fel-titles">{THAI_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
           </label>
           <label className="wide">ชื่อ-สกุล
             <input value={certifier.name} onChange={(e) => pickCertifier(e.target.value)} list="fel-certifiers" placeholder="เช่น ยงยุทธ์ ลัทธปรีชา" />
             <datalist id="fel-certifiers">{saved.certifiers.map((c) => <option key={c.name} value={c.name}>{c.position}</option>)}</datalist>
           </label>
           <label className="wide">ตำแหน่ง
-            <select value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })}>
-              {[...new Set([...CERTIFIER_POSITIONS, certifier.position].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
-            </select>
+            <input value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })} list="fel-positions" />
+            <datalist id="fel-positions">{CERTIFIER_POSITIONS.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
         </section>
 
