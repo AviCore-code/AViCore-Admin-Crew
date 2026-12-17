@@ -22,7 +22,8 @@ export const RECENCY_DAYS = 90;
 export const MIN_SECTORS = 10;
 
 export const THAI_TITLES = ["นาย", "นาง", "นางสาว", "ร.ต.อ.", "น.ต.", "น.อ.", "พล.อ.ต."];
-export const DEFAULT_CERTIFIER_POSITION = "ผู้จัดการฝ่ายฝึกอบรมนักบิน";
+export const CERTIFIER_POSITIONS = ["ผู้จัดการฝ่ายฝึกอบรมนักบิน", "หัวหน้านักบิน", "ผู้จัดการฝ่ายปฏิบัติการบิน"];
+export const DEFAULT_CERTIFIER_POSITION = CERTIFIER_POSITIONS[0];
 export const PILOT_ROLES = {
   Captain: "นักบินผู้ควบคุมอากาศยาน (PIC)",
   SFO: "นักบินผู้ช่วย (Co-pilot)",

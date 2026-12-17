@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listExperience, loadExperience, listDutyEntriesByPilot, getSetting, saveSetting, isDemoSession } from "../../services/desktopDatabase.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../../utils/aircraftType.js";
 import {
-  THAI_TITLES, DEFAULT_CERTIFIER_POSITION, PILOT_ROLES, MIN_SECTORS, RECENCY_DAYS,
+  THAI_TITLES, CERTIFIER_POSITIONS, DEFAULT_CERTIFIER_POSITION, PILOT_ROLES, MIN_SECTORS, RECENCY_DAYS,
   isoOf, thaiDate, experienceTypes, letterFigures, letterValues, letterProblems
 } from "../../utils/flightExperienceLetter.js";
 import { buildLetterDocx, downloadBlob } from "./flightExperienceLetterDocx.js";
@@ -163,7 +163,9 @@ export default function FlightExperienceLetter() {
             <datalist id="fel-certifiers">{saved.certifiers.map((c) => <option key={c.name} value={c.name}>{c.position}</option>)}</datalist>
           </label>
           <label className="wide">ตำแหน่ง
-            <input value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })} />
+            <select value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })}>
+              {[...new Set([...CERTIFIER_POSITIONS, certifier.position].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}
+            </select>
           </label>
         </section>
 
