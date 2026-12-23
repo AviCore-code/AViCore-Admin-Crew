@@ -3,7 +3,7 @@ import { listExperience, listDutyEntriesByPilot, getSetting, exportLogbookPdf, g
 import { DEFAULT_FTL_LIMITS, withFtlDefaults } from "../../utils/ftlLimits.js";
 import { checkRecoveryRest168 } from "../../utils/dutyPeriods.js";
 import { computeStats, computeTomorrowAvailability, decimalToHHMM } from "../../utils/statusCompute.js";
-import { CurrencySection, DutyFlightSection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { CurrencySection, DutyFlightSection, GaugeOverview, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
 import { useStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 import "./MyStatus.css";
 
@@ -99,10 +99,21 @@ export default function MyStatus() {
           )}
           <div className="mystatus-print-title">My Status — {pilotCode}</div>
 
-          <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
-          <RecoveryRestCard result={recoveryRest} limits={limits} />
+          {displayStyle === "gauge" ? (
+            <>
+              <h3 className="mystatus-section">FTL Limits &amp; Currency</h3>
+              <GaugeOverview stats={stats} limits={limits} recoveryRest={recoveryRest} />
+              <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
+              <RecoveryRestCard result={recoveryRest} limits={limits} hideBar />
+            </>
+          ) : (
+            <>
+              <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
+              <RecoveryRestCard result={recoveryRest} limits={limits} />
 
-          <DutyFlightSection stats={stats} limits={limits} />
+              <DutyFlightSection stats={stats} limits={limits} />
+            </>
+          )}
 
           <h3 className="mystatus-section">Available for Tomorrow (duty until {tomorrow.endTime})</h3>
           <div className="mystatus-avail">
@@ -122,8 +133,12 @@ export default function MyStatus() {
             (Max FDP {decimalToHHMM(tomorrow.dailyMaxFdp)} hrs, flight {tomorrow.dailyMaxFt != null ? `${decimalToHHMM(tomorrow.dailyMaxFt)} hrs` : "n/a"}) for a duty ending {tomorrow.endTime}.
           </p>
 
-          <h3 className="mystatus-section">Currency (90 / 180 Days)</h3>
-          <CurrencySection stats={stats} limits={limits} />
+          {displayStyle !== "gauge" && (
+            <>
+              <h3 className="mystatus-section">Currency (90 / 180 Days)</h3>
+              <CurrencySection stats={stats} limits={limits} />
+            </>
+          )}
         </div>
       )}
     </div>

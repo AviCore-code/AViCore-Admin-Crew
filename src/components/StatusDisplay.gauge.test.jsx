@@ -2,7 +2,7 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
-import { Bar, CurrencySection } from "./StatusDisplay.jsx";
+import { Bar, CurrencySection, GaugeOverview } from "./StatusDisplay.jsx";
 import { setOwnStatusStyle, getStatusDisplayStyle, gaugeTick, saveCompanyStatusStyle, refreshCompanyStatusStyle, _resetStatusStyleFetch } from "../utils/statusDisplayStyle.js";
 import { getSetting } from "../services/desktopDatabase.js";
 const setStatusDisplayStyle = setOwnStatusStyle;
@@ -73,5 +73,20 @@ describe("status display style: bars or gauges", () => {
   it("the old 1.0.420 per-browser pick no longer overrides Admin", () => {
     localStorage.setItem("avicore_status_display", "gauge");
     expect(getStatusDisplayStyle()).toBe("bar");
+  });
+
+  it("gauge overview: one row of 12 dials in All Status column order, tinted per group", () => {
+    const lim = { ...limits, recoveryRestCycleMaxHours: 168, recoveryRestCycleWarnHours: 132,
+      dt7d: { warn: 54, max: 60 }, dt14d: { warn: 99, max: 110 }, dt28d: { warn: 171, max: 190 },
+      ft7d: { warn: 30.6, max: 34 }, ft28d: { warn: 99, max: 110 }, ft365d: { warn: 900, max: 1000 } };
+    const st = { ...stats, dt7d: 0, dt14d: 26.78, dt28d: 49.82, ft7d: 31.5, ft28d: 28.97, ft365d: 1012.25 };
+    const { container } = render(<GaugeOverview stats={st} limits={lim} recoveryRest={{ hoursSinceLastRest: 61.5, ongoing: false, status: "ok" }} />);
+    const dials = [...container.querySelectorAll(".mystatus-strip > .mystatus-gauge")];
+    expect(dials.map((d) => d.getAttribute("aria-label").split(":")[0])).toEqual(
+      ["168H CYCLE", "DT 7D", "DT 14D", "DT 28D", "FT 7D", "FT 28D", "FT 365D", "FT 90D", "T/O 90D", "L/D 90D", "I.APP 180D", "IFR 180D"]);
+    expect(dials.map((d) => [...d.classList].find((c) => c.startsWith("g-")))).toEqual(
+      ["g-cyc", "g-dt", "g-dt", "g-dt", "g-ft", "g-ft", "g-ft", "g-cur", "g-cur", "g-cur", "g-cur", "g-cur"]);
+    expect(dials[6].querySelector(".mystatus-gauge-fill").classList.contains("exc")).toBe(true);   // FT 365D over
+    expect(dials[10].querySelector(".mystatus-gauge-fill").classList.contains("warn")).toBe(true); // I.APP below min
   });
 });
