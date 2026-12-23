@@ -11,6 +11,7 @@ import LineSettingsPanel from "./LineSettingsPanel.jsx";
 import AdminUsersPanel from "./AdminUsersPanel.jsx";
 import AdminTabLockPanel from "./AdminTabLockPanel.jsx";
 import "./Settings.css";
+import { useStatusDisplayStyle, setStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 
 // Injected by Vite from package.json's version (see vite.config.js). Guarded
 // so this file still renders if the define is ever missing.
@@ -546,6 +547,8 @@ export default function AdminSettingsTab() {
       </div>
       )}
 
+      <StatusDisplayCard />
+
       <div className="settings-card">
         <div className="module-header settings-subheader">
           <div>
@@ -935,6 +938,30 @@ export default function AdminSettingsTab() {
         </div>
       </div>
       )}
+    </div>
+  );
+}
+
+// Bars or round gauges for DT / FT / T/O / L/D / I.APP in the All Status
+// breakdown (statusDisplayStyle.js). Per machine, like Sound.
+function StatusDisplayCard() {
+  const style = useStatusDisplayStyle();
+  return (
+    <div className="settings-card">
+      <div className="module-header settings-subheader">
+        <div>
+          <h2>Status Display</h2>
+          <p>How DT, FT, 168 h cycle, T/O, L/D and I.APP are drawn in All Status. This setting is per-machine and is not synced to other devices.</p>
+        </div>
+      </div>
+      <label className="settings-toggle">
+        <input type="radio" name="status-style" checked={style === "bar"} onChange={() => setStatusDisplayStyle("bar")} />
+        <span>Horizontal bars (original)</span>
+      </label>
+      <label className="settings-toggle">
+        <input type="radio" name="status-style" checked={style === "gauge"} onChange={() => setStatusDisplayStyle("gauge")} />
+        <span>Round gauges</span>
+      </label>
     </div>
   );
 }

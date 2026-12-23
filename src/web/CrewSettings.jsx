@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCrewDisplay, setCrewDisplay } from "./crewDisplay.js";
+import { useStatusDisplayStyle, setStatusDisplayStyle } from "../utils/statusDisplayStyle.js";
 import { prefetchForOffline, PREFETCH_COVERAGE } from "../services/offlinePrefetch.js";
 import { getPairedPilotCode } from "../services/webDatabase.js";
 import { credentialStatus, forgetCredential } from "../services/offlineLogin.js";
@@ -151,6 +152,8 @@ export default function CrewSettings() {
           </div>
         </div>
 
+        <StatusStyleRow />
+
         <div className="crewset-row">
           <span className="crewset-label">Screen</span>
           <div className="crewset-choices">
@@ -171,6 +174,21 @@ export default function CrewSettings() {
         </div>
         <p className="crewset-note">Flight &amp; duty data comes from your company's central records. If something looks wrong, contact your Admin.</p>
       </section>
+    </div>
+  );
+}
+
+// Bars or round gauges for DT / FT / T/O / L/D / I.APP on My Status
+// (statusDisplayStyle.js). This browser only, like the rest of Display.
+function StatusStyleRow() {
+  const style = useStatusDisplayStyle();
+  return (
+    <div className="crewset-row">
+      <span className="crewset-label">Status Style</span>
+      <div className="crewset-choices">
+        <button className={style === "bar" ? "active" : ""} onClick={() => setStatusDisplayStyle("bar")}>▬ Bars</button>
+        <button className={style === "gauge" ? "active" : ""} onClick={() => setStatusDisplayStyle("gauge")}>◔ Gauges</button>
+      </div>
     </div>
   );
 }
