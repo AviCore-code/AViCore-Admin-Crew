@@ -11,6 +11,9 @@
 .mystatus-section:first-of-type{margin-top:0}
 
 .mystatus-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+/* DT + FT wrapper (DutyFlightSection): a plain block with bars; its two
+   headings keep the normal section spacing (not "first on the page"). */
+.mystatus-dtft > div > .mystatus-section{margin-top:22px}
 
 /* "Available for Tomorrow" planning cards */
 .mystatus-avail{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -42,13 +45,35 @@
 .mystatus-gauge-tick{stroke:#e2e8f0;stroke-width:2;stroke-linecap:round;opacity:.7}
 .mystatus-gauge-main{fill:#f1f5f9;font:800 17px ui-monospace,Consolas,monospace;text-anchor:middle;font-variant-numeric:tabular-nums}
 .mystatus-gauge-sub{fill:#94a3b8;font:600 10px ui-monospace,Consolas,monospace;text-anchor:middle}
+/* Gauges on PC / iPad / tablet: the whole status on one screen, no
+   scrolling (Capt. Weera, 23 Dec 2026) - smaller dials, DT and FT groups
+   side by side, the five currency dials on one row. */
+.mystatus-gauge-mode .mystatus-section,
+.mystatus-gauge-mode .mystatus-dtft > div > .mystatus-section{margin:14px 0 8px}
+.mystatus-gauge-mode .mystatus-gauge{padding:10px 12px 4px}
+.mystatus-gauge-mode .mystatus-gauge .mystatus-bar-head{margin-bottom:0}
+.mystatus-gauge-mode .mystatus-gauge-svg{max-width:132px}
+.mystatus-gauge-mode .mystatus-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mystatus-gauge-mode .mystatus-gauge-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.mystatus-gauge-mode .mystatus-avail-foot{margin-top:4px}
+/* DT beside FT only where six dials fit across (PC, iPad landscape);
+   iPad portrait / tablets have the height to stack them instead. */
+@media (min-width:1024px){
+  .mystatus-gauge-mode .mystatus-dtft{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+}
+@media (max-width:1023px){
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-lbl-short{display:inline}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-lbl-short + .mystatus-lbl-full{display:none}
+}
+
 /* Gauges on a phone held upright (Capt. Weera, 23 Dec 2026): everything on
    one screen instead of one big dial per row - three dials across, status as
    a coloured dot (the arc already carries the colour; the full word stays
    in the dial's aria-label), 168 h dial beside its two text cards, tighter
    headings. Only My Status in gauge mode; bars keep their own layout. */
 @media (max-width:600px){
-  .mystatus-gauge-mode .mystatus-section{margin:10px 0 5px;font-size:10px}
+  .mystatus-gauge-mode .mystatus-section,
+  .mystatus-gauge-mode .mystatus-dtft > div > .mystatus-section{margin:10px 0 5px;font-size:10px}
   .mystatus-gauge-mode .mystatus-grid,
   .mystatus-gauge-mode .mystatus-gauge-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .mystatus-gauge-mode .mystatus-gauge{padding:6px 6px 2px;border-radius:10px}

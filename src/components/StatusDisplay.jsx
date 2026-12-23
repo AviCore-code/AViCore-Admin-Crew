@@ -27,6 +27,32 @@ export function Gauge({ label, short, s, frac, tick, main, sub }) {
   );
 }
 
+// DT and FT rolling groups. One wrapper so the gauge layout can put the
+// two groups side by side on PC / iPad / tablet (one screen, no scrolling -
+// Capt. Weera, 23 Dec 2026); with bars it is a plain block, same as before.
+export function DutyFlightSection({ stats, limits }) {
+  return (
+    <div className="mystatus-dtft">
+      <div>
+        <h3 className="mystatus-section">Duty Time (Rolling)</h3>
+        <div className="mystatus-grid">
+          <Bar label="DT 7D" value={stats.dt7d} limit={limits.dt7d} />
+          <Bar label="DT 14D" value={stats.dt14d} limit={limits.dt14d} />
+          <Bar label="DT 28D" value={stats.dt28d} limit={limits.dt28d} />
+        </div>
+      </div>
+      <div>
+        <h3 className="mystatus-section">Flight Time (Rolling)</h3>
+        <div className="mystatus-grid">
+          <Bar label="FT 7D" value={stats.ft7d} limit={limits.ft7d} />
+          <Bar label="FT 28D" value={stats.ft28d} limit={limits.ft28d} />
+          <Bar label="FT 365D" value={stats.ft365d} limit={limits.ft365d} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // "Must reach at least" figures (T/O, L/D, I.APP, IFR, FT 90D) as a gauge:
 // the dial fills up to the minimum, full once it is met.
 function MinGauge({ label, short, value, min, s, main, unit }) {
