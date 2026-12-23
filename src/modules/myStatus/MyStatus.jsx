@@ -4,6 +4,7 @@ import { DEFAULT_FTL_LIMITS, withFtlDefaults } from "../../utils/ftlLimits.js";
 import { checkRecoveryRest168 } from "../../utils/dutyPeriods.js";
 import { computeStats, computeTomorrowAvailability, decimalToHHMM } from "../../utils/statusCompute.js";
 import { Bar, CurrencySection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { useStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 import "./MyStatus.css";
 
 // The limits themselves are company-editable at Settings > FTL Limits.
@@ -57,8 +58,9 @@ export default function MyStatus() {
     }
   }
 
+  const displayStyle = useStatusDisplayStyle();
   return (
-    <div className={`mystatus-page${fullScreen ? " page-fullscreen" : ""}`}>
+    <div className={`mystatus-page${fullScreen ? " page-fullscreen" : ""}${displayStyle === "gauge" ? " mystatus-gauge-mode" : ""}`}>
       <div className="module-header no-print" style={{ justifyContent: "flex-end" }}>
         <div style={{ display: "flex", gap: "10px", alignItems: "flex-end" }}>
           <label className="mystatus-pilot">

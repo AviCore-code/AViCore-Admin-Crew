@@ -5,17 +5,18 @@ import { useStatusDisplayStyle, gaugeArcPath, gaugeTick } from "../utils/statusD
 // statusDisplayStyle.js). `frac` is how full the arc is (0..1); `tick` marks
 // a threshold on the dial (warning level for a limit, the minimum for a
 // currency). Same card, label and badge as the bar, so the grids line up.
-export function Gauge({ label, s, frac, tick, main, sub }) {
+export function Gauge({ label, short, s, frac, tick, main, sub }) {
   const path = gaugeArcPath();
   const t = tick != null ? gaugeTick(tick) : null;
   const pct = Math.max(0, Math.min(100, frac * 100));
   return (
     <div className="mystatus-bar mystatus-gauge" role="img" aria-label={`${label}: ${main}${sub ? " " + sub : ""} — ${STATUS_LABEL[s]}`}>
       <div className="mystatus-bar-head">
-        <span>{label}</span>
+        {/* short name: used where the dials are small (phone, gauge mode) */}
+        <span>{short && <span className="mystatus-lbl-short">{short}</span>}<span className="mystatus-lbl-full">{label}</span></span>
         <span className={`mystatus-badge ${s}`}>{STATUS_LABEL[s]}</span>
       </div>
-      <svg className="mystatus-gauge-svg" viewBox="0 0 120 104" aria-hidden="true">
+      <svg className="mystatus-gauge-svg" viewBox="0 8 120 82" aria-hidden="true">
         <path d={path} pathLength="100" className="mystatus-gauge-track" />
         {pct > 0 && <path d={path} pathLength="100" className={`mystatus-gauge-fill ${s}`} strokeDasharray={`${pct} 100`} />}
         {t && <line x1={t.inner[0]} y1={t.inner[1]} x2={t.outer[0]} y2={t.outer[1]} className="mystatus-gauge-tick" />}
@@ -28,9 +29,9 @@ export function Gauge({ label, s, frac, tick, main, sub }) {
 
 // "Must reach at least" figures (T/O, L/D, I.APP, IFR, FT 90D) as a gauge:
 // the dial fills up to the minimum, full once it is met.
-function MinGauge({ label, value, min, s, main, unit }) {
+function MinGauge({ label, short, value, min, s, main, unit }) {
   const frac = min > 0 ? Math.min(1, (Number(value) || 0) / min) : 1;
-  return <Gauge label={label} s={s} frac={frac} main={main} sub={unit} />;
+  return <Gauge label={label} short={short} s={s} frac={frac} main={main} sub={unit} />;
 }
 
 // Wraps in mystatus-note styling, red for a hard violation, amber otherwise.
@@ -38,14 +39,14 @@ function Note({ exc, children }) {
   return <div className={`mystatus-note${exc ? " exc" : ""}`}>{children}</div>;
 }
 
-export function Bar({ label, value, limit, s: sOverride }) {
+export function Bar({ label, short, value, limit, s: sOverride }) {
   const style = useStatusDisplayStyle();
   const s = sOverride || classify(value, limit);
   const pct = Math.min(100, (value / limit.max) * 100);
   if (style === "gauge") {
     return (
       <Gauge
-        label={label} s={s} frac={pct / 100}
+        label={label} short={short} s={s} frac={pct / 100}
         tick={limit.warn != null && limit.max ? limit.warn / limit.max : null}
         main={decimalToHHMM(value)} sub={`/ ${decimalToHHMM(limit.max)}`}
       />
@@ -84,11 +85,11 @@ export function CurrencySection({ stats, limits }) {
     const st = (v, m) => (v >= m ? "ok" : "warn");
     return (
       <div className="mystatus-grid mystatus-gauge-grid">
-        <MinGauge label="T/O (90D)" value={toCount} min={limits.takeoffLandingMin90d} s={st(toCount, limits.takeoffLandingMin90d)} main={String(toCount)} unit={`/ ≥${limits.takeoffLandingMin90d}`} />
-        <MinGauge label="LANDING (90D)" value={landCount} min={limits.takeoffLandingMin90d} s={st(landCount, limits.takeoffLandingMin90d)} main={String(landCount)} unit={`/ ≥${limits.takeoffLandingMin90d}`} />
-        <MinGauge label="I.APP (180D)" value={stats.iApp180} min={limits.iappMin180d} s={st(stats.iApp180, limits.iappMin180d)} main={String(stats.iApp180)} unit={`/ ≥${limits.iappMin180d}`} />
-        <MinGauge label="IFR HOURS (180D)" value={stats.ifr180} min={limits.ifrMin180d} s={st(stats.ifr180, limits.ifrMin180d)} main={decimalToHHMM(stats.ifr180)} unit={`/ ≥${decimalToHHMM(limits.ifrMin180d)}`} />
-        <MinGauge label="FLIGHT TIME (90D)" value={stats.ft90d} min={limits.ft90dMin} s={st(stats.ft90d, limits.ft90dMin)} main={decimalToHHMM(stats.ft90d)} unit={`/ ≥${decimalToHHMM(limits.ft90dMin)}`} />
+        <MinGauge label="T/O (90D)" short="T/O 90D" value={toCount} min={limits.takeoffLandingMin90d} s={st(toCount, limits.takeoffLandingMin90d)} main={String(toCount)} unit={`/ ≥${limits.takeoffLandingMin90d}`} />
+        <MinGauge label="LANDING (90D)" short="L/D 90D" value={landCount} min={limits.takeoffLandingMin90d} s={st(landCount, limits.takeoffLandingMin90d)} main={String(landCount)} unit={`/ ≥${limits.takeoffLandingMin90d}`} />
+        <MinGauge label="I.APP (180D)" short="I.APP" value={stats.iApp180} min={limits.iappMin180d} s={st(stats.iApp180, limits.iappMin180d)} main={String(stats.iApp180)} unit={`/ ≥${limits.iappMin180d}`} />
+        <MinGauge label="IFR HOURS (180D)" short="IFR 180D" value={stats.ifr180} min={limits.ifrMin180d} s={st(stats.ifr180, limits.ifrMin180d)} main={decimalToHHMM(stats.ifr180)} unit={`/ ≥${decimalToHHMM(limits.ifrMin180d)}`} />
+        <MinGauge label="FLIGHT TIME (90D)" short="FT 90D" value={stats.ft90d} min={limits.ft90dMin} s={st(stats.ft90d, limits.ft90dMin)} main={decimalToHHMM(stats.ft90d)} unit={`/ ≥${decimalToHHMM(limits.ft90dMin)}`} />
       </div>
     );
   }
@@ -124,7 +125,7 @@ export function RecoveryRestCard({ result, limits }) {
   const restHours = restStart ? ((restEnd || now) - restStart) / 3600000 : null;
 
   return (
-    <div className="mystatus-metric-grid">
+    <div className="mystatus-metric-grid mystatus-rr-grid">
       <div className="mystatus-metric">
         <div className="mystatus-metric-label">Current 168 hr Duty Cycle</div>
         <div className="mystatus-metric-row">
@@ -147,6 +148,7 @@ export function RecoveryRestCard({ result, limits }) {
       </div>
       <Bar
         label="168 hrs. Duty Cycle"
+        short="168 HR"
         // Once the ongoing rest already qualifies (36h+/2 nights, checked
         // within dutyPeriods.js), the next 168h requirement is already
         // secured even though the cycle isn't formally closed until a new
