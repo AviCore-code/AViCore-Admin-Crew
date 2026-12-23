@@ -21,3 +21,11 @@
 .fel-var.empty{color:#dc2626}
 .fel-sign{margin:18px 0 0 50%;text-align:center}
 .fel-sign-space{height:48px}
+
+/* LPC form (Dec 2026): title block and the last-10-flights table */
+.fel-title{text-align:center;font-weight:800;font-size:1.15em}
+.fel-subtitle{text-align:center;font-style:italic;margin-bottom:6px}
+.fel-table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:.92em}
+.fel-table th,.fel-table td{border:1px solid #334155;padding:2px 6px;text-align:center;height:1.6em}
+.fel-table th{background:#f1f5f9;font-weight:700}
+.fel-figures .warn b{color:#b45309}

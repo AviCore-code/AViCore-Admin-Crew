@@ -1,6 +1,13 @@
 // A.5 Certified letter from the AOC for Flight Experience (CAAT, TCAR PEL
 // Part FCL) - Reports → "Flight Experience Letter".
 //
+// 23 Dec 2026 (Capt. Weera): the body now follows CAAT's form "หนังสือรับรอง
+// ประสบการณ์การปฏิบัติการบิน (สำหรับการขอรับการทดสอบความเชี่ยวชาญ Licence
+// Proficiency Check)" - licence type / expiry, language level / expiry, hours
+// on type and a table of the last 10 flights - on the company's own UOA
+// letterhead (header and footer unchanged). The template is rebuilt by
+// scripts/a5-template/build_a5_template.py.
+//
 // Capt. Weera supplied the Word letter the company sends to CAAT; the text in
 // red was what changes per letter. That letter is kept as a template
 // (src/modules/statistics/templates/aoc-flight-experience-letter.docx) with
@@ -21,6 +28,11 @@ export const RECENCY_DAYS = 90;
 // The letter says "มีจำนวนเที่ยวบินมากกว่า 10 Route Sector" as fixed text.
 export const MIN_SECTORS = 10;
 
+export const COMPANY_TH = "ยูไนเต็ด ออฟชอร์ เอวิเอชั่น จำกัด";
+export const LAST_FLIGHTS = 10;
+export const DEFAULT_LICENCE_TYPE = "ATPL(H)";
+export const DEFAULT_CERT_DEPT = "ฝ่ายปฏิบัติการบิน";
+
 export const THAI_TITLES = ["นาย", "นาง", "นางสาว", "ร.ต.อ.", "น.ต.", "น.อ.", "พล.อ.ต."];
 export const CERTIFIER_POSITIONS = ["ผู้จัดการฝ่ายฝึกอบรมนักบิน", "หัวหน้านักบิน", "ผู้จัดการฝ่ายปฏิบัติการบิน"];
 export const DEFAULT_CERTIFIER_POSITION = CERTIFIER_POSITIONS[0];
@@ -39,6 +51,29 @@ export function isoAddDays(iso, n) {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + n);
   return isoOf(d);
+}
+
+// "2026-12-23" -> { day: "23", month: "ธันวาคม", year: "2569" } for the
+// form's "วันที่ … เดือน … พ.ศ. …" line.
+export function thaiDateParts(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return { day: "", month: "", year: "" };
+  return { day: String(Number(m[3])), month: THAI_MONTHS[Number(m[2]) - 1], year: String(Number(m[1]) + 543) };
+}
+
+// "2026-12-17" -> "17/12/2569", for the flights table.
+export function thaiShortDate(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${Number(m[1]) + 543}` : "";
+}
+
+// A Training-record value (ISO date, Date, "For life") as the letter writes it.
+export function expiryText(v) {
+  if (!v) return "";
+  if (v instanceof Date && !isNaN(v)) return thaiDate(isoOf(v));
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return thaiDate(s.slice(0, 10));
+  return s;
 }
 
 // "2026-12-17" -> "17 ธันวาคม 2569" (Buddhist Era), as written in the letter.
@@ -97,6 +132,36 @@ export function recentOnType(entries, aircraftType, from, to) {
   return { minutes, hours: minToHhmm(minutes), sectors, flights };
 }
 
+// The last `n` flights up to the as-of date for the form's table, newest
+// first. A Daily Duty entry with flights typed in (legs) gives one row per
+// flight, with that flight's role, route, hours and aircraft type; an older
+// entry without legs is one row from the entry itself. With `aircraftType`
+// set, only flights on that type are listed (the LPC is for one type).
+export function lastFlights(entries, aircraftType, asOfIso, n = LAST_FLIGHTS) {
+  const type = aircraftType ? normalizeType(aircraftType) : null;
+  const rows = [];
+  for (const e of entries || []) {
+    if (e?.dutyType !== "flight" || !e.date || (asOfIso && e.date > asOfIso)) continue;
+    const legs = (e.legs || []).filter(Boolean);
+    if (legs.length) {
+      legs.forEach((l, i) => {
+        const t = l.aircraftType || entryAircraftType(e);
+        if (type && normalizeType(t) !== type) return;
+        const min = toMin(l.dayHours) + toMin(l.nightHours);
+        rows.push({ date: e.date, order: i, role: l.role || e.roles?.[0]?.role || "",
+          route: l.route || "", minutes: min || (legs.length === 1 ? toMin(e.totalFlightTime) : 0), type: t });
+      });
+    } else {
+      const t = entryAircraftType(e);
+      if (type && normalizeType(t) !== type) continue;
+      rows.push({ date: e.date, order: 0, role: e.roles?.[0]?.role || "", route: e.route || "",
+        minutes: toMin(e.totalFlightTime), type: t });
+    }
+  }
+  rows.sort((a, b) => b.date.localeCompare(a.date) || b.order - a.order);
+  return rows.slice(0, n).map((r) => ({ ...r, hours: minToHhmm(r.minutes) }));
+}
+
 // Aircraft types the pilot has a baseline row for (rotary first), for the picker.
 export function experienceTypes(record) {
   const groups = ["rotaryMulti", "rotarySingle", "fixedMulti", "fixedSingle"];
@@ -139,9 +204,30 @@ export function letterFigures(record, entries, aircraftType, asOfIso) {
 const joinName = (title, name) => [String(title || "").trim(), String(name || "").trim()].filter(Boolean).join(" ");
 
 // {{TOKEN}} -> text, for the template. Every value is plain text.
-export function letterValues({ letterNo, letterDate, certifier, pilot, licence, pilotRole, aircraftType, figures, asOf }) {
+export function letterValues({ letterNo, letterDate, certifier, pilot, licence, pilotRole, aircraftType, figures, asOf,
+  licenceType, licenceExpiry, elpLevel, elpExpiry, flights }) {
   const certName = joinName(certifier?.title, certifier?.name);
+  const d = thaiDateParts(letterDate);
+  const rows = {};
+  for (let i = 0; i < LAST_FLIGHTS; i++) {
+    const f = (flights || [])[i];
+    rows[`F${i + 1}_ROLE`] = f?.role || "";
+    rows[`F${i + 1}_ROUTE`] = f?.route || "";
+    rows[`F${i + 1}_HOURS`] = f ? f.hours : "";
+    rows[`F${i + 1}_DATE`] = f ? thaiShortDate(f.date) : "";
+    rows[`F${i + 1}_TYPE`] = f?.type || "";
+  }
   return {
+    DAY: d.day,
+    MONTH: d.month,
+    YEAR_BE: d.year,
+    CERT_DEPT: certifier?.department || "",
+    COMPANY: COMPANY_TH,
+    LICENCE_TYPE: licenceType || "",
+    LICENCE_EXPIRY: licenceExpiry || "",
+    ELP_LEVEL: elpLevel || "",
+    ELP_EXPIRY: elpExpiry || "",
+    ...rows,
     LETTER_NO: letterNo || "",
     LETTER_DATE: thaiDate(letterDate),
     CERT_NAME: certName,
@@ -166,17 +252,21 @@ const xmlEscape = (s) => String(s ?? "")
 // Fills a WordprocessingML part. Unknown tokens are left as they are, so a
 // missing value is visible in the letter rather than silently blank.
 export function fillTemplateXml(xml, values) {
-  return String(xml).replace(/\{\{([A-Z_]+)\}\}/g, (all, key) =>
+  return String(xml).replace(/\{\{([A-Z0-9_]+)\}\}/g, (all, key) =>
     Object.prototype.hasOwnProperty.call(values, key) ? xmlEscape(values[key]) : all);
 }
 
 // Things to fix before the letter goes out. Empty = ready.
-export function letterProblems({ certifier, pilot, licence, figures }) {
+export function letterProblems({ certifier, pilot, licence, figures, licenceExpiry, elpLevel, elpExpiry, flights }) {
   const out = [];
+  if (!String(certifier?.department || "").trim()) out.push("ใส่หน่วยงานผู้รับรอง");
   if (!String(certifier?.name || "").trim()) out.push("ใส่ชื่อผู้รับรอง");
   if (!String(certifier?.position || "").trim()) out.push("ใส่ตำแหน่งผู้รับรอง");
   if (!String(pilot?.name || "").trim()) out.push("ใส่ชื่อนักบิน");
   if (!String(licence || "").trim()) out.push("ไม่มีเลขที่ใบอนุญาตใน Pilot Experience");
   if (figures && !figures.typeFound) out.push("ไม่มีแบบอากาศยานนี้ใน Pilot Experience ของนักบิน");
+  if (licenceExpiry !== undefined && !String(licenceExpiry || "").trim()) out.push("ใส่วันหมดอายุใบอนุญาต");
+  if (elpLevel !== undefined && !String(elpLevel || "").trim()) out.push("ใส่ระดับความสามารถทางภาษา");
+  if (elpExpiry !== undefined && !String(elpExpiry || "").trim()) out.push("ใส่วันหมดอายุความสามารถทางภาษา");
   return out;
 }

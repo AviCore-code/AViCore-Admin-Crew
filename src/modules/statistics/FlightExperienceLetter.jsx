@@ -1,27 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
-import { listExperience, loadExperience, listDutyEntriesByPilot, getSetting, saveSetting, isDemoSession } from "../../services/desktopDatabase.js";
+import { listExperience, loadExperience, listDutyEntriesByPilot, listTraining, getSetting, saveSetting, isDemoSession } from "../../services/desktopDatabase.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../../utils/aircraftType.js";
 import {
-  THAI_TITLES, CERTIFIER_POSITIONS, DEFAULT_CERTIFIER_POSITION, PILOT_ROLES, MIN_SECTORS, RECENCY_DAYS,
-  isoOf, thaiDate, experienceTypes, letterFigures, letterValues, letterProblems
+  THAI_TITLES, CERTIFIER_POSITIONS, DEFAULT_CERTIFIER_POSITION, LAST_FLIGHTS, DEFAULT_LICENCE_TYPE, DEFAULT_CERT_DEPT,
+  isoOf, thaiDate, expiryText, experienceTypes, letterFigures, letterValues, letterProblems, lastFlights
 } from "../../utils/flightExperienceLetter.js";
 import { buildLetterDocx, downloadBlob } from "./flightExperienceLetterDocx.js";
 import "./FlightExperienceLetter.css";
 
-// Every field but Pilot can be typed freely (lists are suggestions only).
-// Reports → Flight Experience Letter: the A.5 "Certified letter from AOC for
-// Flight Experiences" sent to CAAT. The admin picks the pilot and types who
-// certifies it; the licence number and every hour figure come from AviCore
-// (see src/utils/flightExperienceLetter.js), and the Word letter is filled
-// from the company's own template so it reads exactly as before.
+// Reports → Flight Experience Letter (A.5). Since 23 Dec 2026 the letter is
+// CAAT's "หนังสือรับรองประสบการณ์การปฏิบัติการบิน (สำหรับการขอรับการทดสอบความ
+// เชี่ยวชาญ Licence Proficiency Check)" on the UOA letterhead. The admin picks
+// the pilot; AviCore fills in the licence number, hours on type and the last
+// 10 flights (Daily Duty), and the licence / ICAO English expiry from the
+// pilot's Training record. Every field can still be typed over.
 //
-// The pilot name defaults to the English name on the pilot record; the
-// certifier and any edited pilot name are remembered in the "flight_experience_letter" setting:
-// per pilot code, and a list of certifiers to choose from next time.
+// Remembered in the "flight_experience_letter" setting: the certifiers typed
+// before, and per pilot code the name, licence type and language level.
 
 const SETTING_KEY = "flight_experience_letter";
+const LANG_LEVELS = ["4", "5", "6"];
+const LICENCE_TYPES = ["ATPL(H)", "CPL(H)", "MPL", "ATPL(A)", "CPL(A)"];
 const today = () => isoOf(new Date());
-const blankCertifier = { title: "นาย", name: "", position: DEFAULT_CERTIFIER_POSITION };
+const blankCertifier = { title: "นาย", name: "", position: DEFAULT_CERTIFIER_POSITION, department: DEFAULT_CERT_DEPT };
 
 export default function FlightExperienceLetter() {
   const [pilots, setPilots] = useState([]);
@@ -29,25 +30,26 @@ export default function FlightExperienceLetter() {
   const [record, setRecord] = useState(null);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [saved, setSaved] = useState({ certifiers: [], pilotNames: {}, lastLetterNo: "" });
+  const [saved, setSaved] = useState({ certifiers: [], pilotNames: {}, pilotInfo: {} });
 
   const [certifier, setCertifier] = useState(blankCertifier);
   const [pilotName, setPilotName] = useState({ title: "", name: "" });
-  const [letterNo, setLetterNo] = useState("");
   const [letterDate, setLetterDate] = useState(today);
   const [asOf, setAsOf] = useState(today);
   const [aircraftType, setAircraftType] = useState(DEFAULT_AIRCRAFT_TYPE);
-  const [pilotRole, setPilotRole] = useState(PILOT_ROLES.Captain);
+  const [licenceType, setLicenceType] = useState(DEFAULT_LICENCE_TYPE);
+  const [licenceExpiry, setLicenceExpiry] = useState("");
+  const [elpLevel, setElpLevel] = useState("");
+  const [elpExpiry, setElpExpiry] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     listExperience().then((list) => setPilots(list || []));
     getSetting(SETTING_KEY).then((s) => {
-      const v = { certifiers: [], pilotNames: {}, lastLetterNo: "", ...(s || {}) };
+      const v = { certifiers: [], pilotNames: {}, pilotInfo: {}, ...(s || {}) };
       setSaved(v);
       if (v.certifiers[0]) setCertifier({ ...blankCertifier, ...v.certifiers[0] });
-      setLetterNo(v.lastLetterNo || `UOA-${String(new Date().getFullYear() + 543).slice(-2)}-`);
     });
   }, []);
 
@@ -58,18 +60,23 @@ export default function FlightExperienceLetter() {
     if (!pilot) return;
     let cancelled = false;
     setLoading(true);
-    Promise.all([loadExperience(pilot.licence), listDutyEntriesByPilot(code)])
-      .then(([rec, list]) => {
+    Promise.all([loadExperience(pilot.licence), listDutyEntriesByPilot(code), listTraining().catch(() => [])])
+      .then(([rec, list, training]) => {
         if (cancelled) return;
         setRecord(rec);
         setEntries(list || []);
         const types = experienceTypes(rec);
         setAircraftType(types.includes(DEFAULT_AIRCRAFT_TYPE) || !types.length ? DEFAULT_AIRCRAFT_TYPE : types[0]);
-        setPilotRole(PILOT_ROLES[rec?.profile?.position] || PILOT_ROLES.Captain);
-        // English name from the pilot record for now (Capt. Weera, 17 Dec
-        // 2026: "ชื่อนักบิน เอาเป็น ภาษาอังกฤษก่อน"); a name typed and saved
-        // here for this pilot still wins, so a Thai one can be added later.
+        // English name from the pilot record (Capt. Weera, 17 Dec 2026); a
+        // name typed and saved here for this pilot still wins.
         setPilotName(saved.pilotNames?.[code] || { title: "", name: rec?.profile?.name || pilot.name || "" });
+        const info = saved.pilotInfo?.[code] || {};
+        setLicenceType(info.licenceType || DEFAULT_LICENCE_TYPE);
+        setElpLevel(info.elpLevel || "");
+        // Expiry dates from the pilot's Training record (Thai License, ICAO English).
+        const tr = (training || []).find((t) => String(t?.code || "").toUpperCase() === String(code).toUpperCase())?.record || {};
+        setLicenceExpiry(expiryText(tr.thaiLicense));
+        setElpExpiry(expiryText(tr.icaoEnglish));
       })
       .catch((err) => !cancelled && setMsg(`Could not load ${code}: ${err.message}`))
       .finally(() => !cancelled && setLoading(false));
@@ -82,10 +89,11 @@ export default function FlightExperienceLetter() {
     () => (record && asOf ? letterFigures(record, entries, aircraftType, asOf) : null),
     [record, entries, aircraftType, asOf]
   );
+  const flights = useMemo(() => lastFlights(entries, aircraftType, asOf), [entries, aircraftType, asOf]);
   const licence = record?.profile?.licence || "";
-  const values = letterValues({ letterNo, letterDate, certifier, pilot: pilotName, licence, pilotRole, aircraftType, figures, asOf });
-  const problems = record ? letterProblems({ certifier, pilot: pilotName, licence, figures }) : [];
-  const fewSectors = figures && figures.recent.sectors <= MIN_SECTORS;
+  const values = letterValues({ letterDate, certifier, pilot: pilotName, licence, aircraftType, figures, asOf,
+    licenceType, licenceExpiry, elpLevel, elpExpiry, flights });
+  const problems = record ? letterProblems({ certifier, pilot: pilotName, licence, figures, licenceExpiry, elpLevel, elpExpiry, flights }) : [];
 
   function pickCertifier(name) {
     const found = saved.certifiers.find((c) => c.name === name);
@@ -98,7 +106,7 @@ export default function FlightExperienceLetter() {
       ...saved,
       certifiers,
       pilotNames: { ...saved.pilotNames, [code]: pilotName },
-      lastLetterNo: letterNo
+      pilotInfo: { ...(saved.pilotInfo || {}), [code]: { licenceType, elpLevel } }
     };
     setSaved(next);
     try { await saveSetting(SETTING_KEY, next); } catch { /* the letter still downloads */ }
@@ -110,8 +118,7 @@ export default function FlightExperienceLetter() {
     setMsg("");
     try {
       const blob = await buildLetterDocx(values);
-      const safeNo = String(letterNo || "").replace(/[^A-Za-z0-9_-]+/g, "-");
-      downloadBlob(blob, `A5_Flight_Experience_Letter_${code}_${safeNo || asOf}.docx`);
+      downloadBlob(blob, `A5_LPC_Flight_Experience_${code}_${letterDate}.docx`);
       await remember();
       setMsg("Word file downloaded.");
     } catch (err) {
@@ -138,13 +145,23 @@ export default function FlightExperienceLetter() {
           <label className="wide">ชื่อ-สกุล (จาก AviCore — แก้ได้)
             <input value={pilotName.name} onChange={(e) => setPilotName({ ...pilotName, name: e.target.value })} placeholder="Pilot name" />
           </label>
-          <label className="wide">ตำแหน่งนักบิน
-            <input value={pilotRole} onChange={(e) => setPilotRole(e.target.value)} list="fel-roles" />
-            <datalist id="fel-roles">{[...new Set(Object.values(PILOT_ROLES))].map((r) => <option key={r} value={r} />)}</datalist>
-          </label>
           <label>แบบอากาศยาน
             <input value={aircraftType} onChange={(e) => setAircraftType(e.target.value)} list="fel-types" />
             <datalist id="fel-types">{(types.length ? types : [DEFAULT_AIRCRAFT_TYPE]).map((t) => <option key={t} value={t} />)}</datalist>
+          </label>
+          <label>ประเภทใบอนุญาต
+            <input value={licenceType} onChange={(e) => setLicenceType(e.target.value)} list="fel-lictypes" />
+            <datalist id="fel-lictypes">{LICENCE_TYPES.map((t) => <option key={t} value={t} />)}</datalist>
+          </label>
+          <label>ใบอนุญาตมีอายุถึง (จาก Training)
+            <input value={licenceExpiry} onChange={(e) => setLicenceExpiry(e.target.value)} placeholder="เช่น 6 มิถุนายน 2573" />
+          </label>
+          <label>ระดับภาษา (ICAO)
+            <input value={elpLevel} onChange={(e) => setElpLevel(e.target.value)} list="fel-elp" placeholder="4 / 5 / 6" />
+            <datalist id="fel-elp">{LANG_LEVELS.map((t) => <option key={t} value={t} />)}</datalist>
+          </label>
+          <label>ภาษามีผลถึง (จาก Training)
+            <input value={elpExpiry} onChange={(e) => setElpExpiry(e.target.value)} placeholder="เช่น 21 มีนาคม 2572" />
           </label>
         </section>
 
@@ -162,17 +179,17 @@ export default function FlightExperienceLetter() {
             <input value={certifier.position} onChange={(e) => setCertifier({ ...certifier, position: e.target.value })} list="fel-positions" />
             <datalist id="fel-positions">{CERTIFIER_POSITIONS.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
+          <label className="wide">หน่วยงาน
+            <input value={certifier.department || ""} onChange={(e) => setCertifier({ ...certifier, department: e.target.value })} placeholder={DEFAULT_CERT_DEPT} />
+          </label>
         </section>
 
         <section className="fel-card">
           <div className="fel-card-title">หนังสือ</div>
-          <label>ที่ (เลขที่หนังสือ)
-            <input value={letterNo} onChange={(e) => setLetterNo(e.target.value)} />
-          </label>
           <label>วันที่หนังสือ
             <input type="date" value={letterDate} onChange={(e) => setLetterDate(e.target.value)} />
           </label>
-          <label>ชั่วโมงบิน ณ วันที่
+          <label>ชั่วโมงบิน / เที่ยวบิน ณ วันที่
             <input type="date" value={asOf} max={today()} onChange={(e) => setAsOf(e.target.value)} />
           </label>
           <div className="fel-actions">
@@ -185,7 +202,7 @@ export default function FlightExperienceLetter() {
 
       {msg && <div className="settings-msg no-print">{msg}</div>}
       {loading && <div className="fel-note">Loading {code}…</div>}
-      {!code && <div className="fel-note">เลือกนักบินเพื่อสร้างหนังสือรับรองชั่วโมงบิน (A.5)</div>}
+      {!code && <div className="fel-note">เลือกนักบินเพื่อสร้างหนังสือรับรองประสบการณ์การปฏิบัติการบิน (A.5 — Licence Proficiency Check)</div>}
       {code && !loading && !record && <div className="settings-msg error">No Pilot Experience record for {code} — add it under Pilot Experience first.</div>}
 
       {record && figures && (
@@ -193,17 +210,15 @@ export default function FlightExperienceLetter() {
           <div className="fel-figures">
             <div><span>Licence No.</span><b>{licence || "—"}</b></div>
             <div><span>{aircraftType} total</span><b>{figures.typeTotal}</b></div>
-            <div><span>Grand total</span><b>{figures.grandTotal}</b></div>
-            <div><span>{RECENCY_DAYS} days on {aircraftType}</span><b>{figures.recent.hours}</b></div>
-            <div className={fewSectors ? "warn" : ""}><span>Route sectors ({RECENCY_DAYS} d)</span><b>{figures.recent.sectors}</b></div>
+            <div className={flights.length < LAST_FLIGHTS ? "warn" : ""}><span>Flights in table</span><b>{flights.length} / {LAST_FLIGHTS}</b></div>
           </div>
           <div className="fel-note">
-            Pilot Experience baseline {figures.baselineDate || "—"} + Daily Duty flights up to {thaiDate(asOf)}.
-            ช่วง {RECENCY_DAYS} วัน: {thaiDate(figures.window.from)} – {thaiDate(figures.window.to)}.
+            Pilot Experience baseline {figures.baselineDate || "—"} + Daily Duty flights up to {thaiDate(asOf)} ·
+            ตาราง: {LAST_FLIGHTS} เที่ยวบินล่าสุดกับ {aircraftType}
           </div>
-          {fewSectors && (
+          {flights.length < LAST_FLIGHTS && (
             <div className="settings-msg error">
-              หนังสือระบุ "มีจำนวนเที่ยวบินมากกว่า {MIN_SECTORS} Route Sector" แต่ข้อมูลใน AviCore ช่วง {RECENCY_DAYS} วันมี {figures.recent.sectors} sector — ตรวจสอบก่อนส่ง
+              พบเที่ยวบินกับ {aircraftType} ใน AviCore เพียง {flights.length} เที่ยว (ฟอร์มกำหนด {LAST_FLIGHTS} เส้นทางล่าสุด) — ตรวจสอบก่อนส่ง
             </div>
           )}
           {problems.length > 0 && <div className="settings-msg error">ยังขาด: {problems.join(" · ")}</div>}
@@ -219,27 +234,43 @@ export default function FlightExperienceLetter() {
 // what gets signed and sent.
 function LetterPreview({ v }) {
   const F = ({ k }) => <span className={v[k] ? "fel-var" : "fel-var empty"}>{v[k] || "……………"}</span>;
+  const rows = Array.from({ length: LAST_FLIGHTS }, (_, i) => i + 1);
   return (
     <div className="fel-letter">
-      <div className="fel-row"><span>ที่ <F k="LETTER_NO" /></span></div>
-      <div className="fel-date"><F k="LETTER_DATE" /></div>
-      <p>เรื่อง&nbsp;&nbsp;หนังสือรับรองชั่วโมงบินหรือประสบการณ์การปฏิบัติงาน</p>
+      <div className="fel-title">หนังสือรับรองประสบการณ์การปฏิบัติการบิน</div>
+      <div className="fel-subtitle">(สำหรับการขอรับการทดสอบความเชี่ยวชาญ Licence Proficiency Check)</div>
+      <div className="fel-date">วันที่ <F k="DAY" /> เดือน <F k="MONTH" /> พ.ศ. <F k="YEAR_BE" /></div>
+      <p>เรื่อง&nbsp;&nbsp;รับรองประสบการณ์การปฏิบัติการบิน</p>
       <p>เรียน&nbsp;&nbsp;ผู้จัดการฝ่ายมาตรฐานสถาบันฝึกอบรมและผู้ประจำหน้าที่ สำนักงานการบินพลเรือนแห่งประเทศไทย</p>
       <p className="fel-body">
-        ข้าพเจ้า <F k="CERT_NAME" /> ตำแหน่ง <F k="CERT_POSITION" /> บริษัท ยูไนเต็ด ออฟชอร์ เอวิเอชั่น จำกัด ขอรับรองว่า <F k="PILOT_NAME" /> ผู้ถือใบอนุญาตนักบินพาณิชย์เอกเฮลิคอปเตอร์ เลขที่ <F k="LICENCE" /> ตำแหน่ง <F k="PILOT_ROLE" /> โดยมีชั่วโมงบินรวมทั้งหมดกับเฮลิคอปเตอร์แบบ <F k="TYPE" /> จำนวน <F k="TYPE_TOTAL" /> ชั่วโมง และชั่วโมงบินรวมทั้งหมด จำนวน <F k="GRAND_TOTAL" /> ชั่วโมง ณ วันที่ <F k="AS_OF" />
+        ข้าพเจ้า <F k="CERT_NAME" /> ตำแหน่ง <F k="CERT_POSITION" /> หน่วยงาน <F k="CERT_DEPT" /> ขอรับรองว่า <F k="PILOT_NAME" /> เป็นพนักงานของบริษัท <F k="COMPANY" /> มีคุณสมบัติสำหรับการขอทดสอบความเชี่ยวชาญเพื่อต่ออายุศักยทำการในใบอนุญาตผู้ประจำหน้าที่ ดังนี้
       </p>
       <p className="fel-body">
-        และขอรับรองว่านักบินดังกล่าวได้ทำการบินล่าสุด ในช่วงเวลา 90 วัน ตั้งแต่วันที่ <F k="FROM" /> ถึงวันที่ <F k="TO" /> โดยมีชั่วโมงบินกับเฮลิคอปเตอร์แบบ <F k="TYPE" /> จำนวน <F k="RECENT_HOURS" /> ชั่วโมง และมีจำนวนเที่ยวบินมากกว่า 10 Route Sector
+        1. ถือใบอนุญาตนักบินประเภท <F k="LICENCE_TYPE" /> เลขที่ <F k="LICENCE" /> โดยใบอนุญาตฯ มีอายุถึง <F k="LICENCE_EXPIRY" /> และมีความสามารถทางภาษาระดับ <F k="ELP_LEVEL" /> ที่มีผลใช้บังคับถึง <F k="ELP_EXPIRY" /> โดยมีชั่วโมงบินรวมทั้งหมดกับเครื่องบินแบบ <F k="TYPE" /> จำนวน <F k="TYPE_TOTAL" /> ชั่วโมง และทำการบิน 10 เส้นทางล่าสุด โดยมีรายละเอียด ดังนี้
       </p>
-      <p className="fel-body">
-        บริษัทฯ ขอรับรองว่าข้อมูลดังกล่าวข้างต้น เป็นความจริงทุกประการ และรับรองว่าคุณสมบัติครบถ้วนตามที่กำหนดไว้ในกฎหมาย หรือกฎระเบียบ กพท. ตาม TCAR PEL Part FCL
-      </p>
+      <table className="fel-table">
+        <thead>
+          <tr><th colSpan={6}>จำนวนชั่วโมงปฏิบัติการบิน (ชั่วโมง)</th></tr>
+          <tr><th>ลำดับ</th><th>หน้าที่</th><th>เส้นทางบิน</th><th>จำนวน (ชั่วโมง)</th><th>วันที่ทำการบิน</th><th>เครื่องบิน/เฮลิคอปเตอร์แบบ<br />(Aircraft / Helicopter Model)</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((n) => (
+            <tr key={n}>
+              <td>{n}</td><td>{v[`F${n}_ROLE`]}</td><td>{v[`F${n}_ROUTE`]}</td>
+              <td>{v[`F${n}_HOURS`]}</td><td>{v[`F${n}_DATE`]}</td><td>{v[`F${n}_TYPE`]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fel-body">2. ขอรับรองการไม่เกิดเหตุการณ์อุบัติเหตุหรืออุบัติการณ์รุนแรงในระหว่างการปฏิบัติการบิน</p>
+      <p className="fel-body">3. ขอรับรองว่ามีคุณสมบัติครบถ้วนตามที่กำหนดไว้ในกฎหมาย หรือระเบียบ กพท. ที่เกี่ยวข้องกับการขอทดสอบความเชี่ยวชาญเพื่อต่ออายุศักยทำการในใบอนุญาตผู้ประจำหน้าที่ตาม TCAR PEL Part FCL</p>
+      <p className="fel-body">จึงเรียนมาเพื่อทราบ ต่อไปด้วย จะเป็นพระคุณยิ่ง</p>
       <div className="fel-sign">
         <div>ขอแสดงความนับถือ</div>
         <div className="fel-sign-space" />
         <div>(<F k="CERT_SIG_NAME" />)</div>
-        <div><F k="CERT_POSITION" /></div>
-        <div>บริษัท ยูไนเต็ด ออฟชอร์ เอวิเอชั่น จำกัด</div>
+        <div>ตำแหน่ง <F k="CERT_POSITION" /></div>
+        <div>ประทับตราบริษัท:</div>
       </div>
     </div>
   );
