@@ -36,14 +36,35 @@ import { guessRosterSheet } from "./rosterImport.js";
 describe("guessRosterSheet", () => {
   const names = ["2025", "RR (DEMO)", "RR 2026", "HR (3)", "RR 2026_Add Training", "Pilot schedule 2027", "RR 2026_Add Training (SIM)", "RR 2026_Add Training (MP)", "ADMIN 2026"];
   it("pre-selects RR <latest year>_Add Training (MP)", () => {
-    expect(guessRosterSheet(names)).toBe("RR 2026_Add Training (MP)");
+    expect(guessRosterSheet(names, "2026-12-23")).toBe("RR 2026_Add Training (MP)");
   });
   it("falls back to _Add Training, then RR <year>, then the first sheet", () => {
-    expect(guessRosterSheet(names.filter((n) => !n.includes("(MP)")))).toBe("RR 2026_Add Training");
-    expect(guessRosterSheet(["x", "RR 2025", "RR 2026"])).toBe("RR 2026");
+    expect(guessRosterSheet(names.filter((n) => !n.includes("(MP)")), "2026-12-23")).toBe("RR 2026_Add Training");
+    expect(guessRosterSheet(["x", "RR 2025", "RR 2026"], "2026-12-23")).toBe("RR 2026");
     expect(guessRosterSheet(["Sheet1", "Sheet2"])).toBe("Sheet1");
   });
   it("a newer year wins over an older MP sheet", () => {
-    expect(guessRosterSheet(["RR 2026_Add Training (MP)", "RR 2027"])).toBe("RR 2027");
+    expect(guessRosterSheet(["RR 2026_Add Training (MP)", "RR 2027"], "2027-01-05")).toBe("RR 2027");
+    // ...but in December 2026 the 2026 sheet is still the one in use
+    expect(guessRosterSheet(["RR 2026_Add Training (MP)", "Pilot schedule 2027"], "2026-12-23")).toBe("RR 2026_Add Training (MP)");
+  });
+});
+
+import { rosterSheetsByYear } from "./rosterImport.js";
+describe("rosterSheetsByYear (Auto Import, Dec 2026)", () => {
+  // Tab names as in NEW Pilot Schedule 2026.xlsx, Dec 2026.
+  const names = ["HR (3)", "RR 2026", "RR 2026_Add Training", "Pilot schedule 2027", "RR 2026_Add Training (SIM)", "RR 2026_Add Training (MP)", "RR 2026_Add Training (mooping)", "RR 2025", "ADMIN 2026"];
+  it("2026 from the MP sheet, 2027 from 'Pilot schedule 2027'", () => {
+    expect(rosterSheetsByYear(names, "2026-12-23")).toEqual([
+      { sheet: "RR 2026_Add Training (MP)", year: 2026 },
+      { sheet: "Pilot schedule 2027", year: 2027 },
+    ]);
+  });
+  it("never picks the (mooping) or (SIM) copies", () => {
+    const noMp = names.filter((n) => !n.includes("(MP)"));
+    expect(rosterSheetsByYear(noMp, "2026-12-23")[0]).toEqual({ sheet: "RR 2026_Add Training", year: 2026 });
+  });
+  it("once 2027 starts, 2026 is no longer imported", () => {
+    expect(rosterSheetsByYear(names, "2027-01-02")).toEqual([{ sheet: "Pilot schedule 2027", year: 2027 }]);
   });
 });

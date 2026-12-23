@@ -15,7 +15,7 @@
 //   Training  - Pilot Training Due workbook, and Staff Training workbooks
 
 import { parseAllFdtFiles } from "./fdtImport.js";
-import { readRosterWorkbookFile, parseRosterWorkbook, listRosterSheetNames, guessRosterSheet } from "./rosterImport.js";
+import { readRosterWorkbookFile, parseRosterWorkbook, listRosterSheetNames, guessRosterSheet, rosterSheetsByYear } from "./rosterImport.js";
 import { parseTrainingExcelFile } from "./trainingImport.js";
 import { parseStaffTrainingExcelFile } from "../modules/staffTraining/excelImport.js";
 import { staffTrainingRepository } from "../modules/staffTraining/repository.js";
@@ -111,15 +111,30 @@ export async function importRosterFile(file, wantedSheet, todayIso) {
   const names = listRosterSheetNames(wb);
   const wanted = String(wantedSheet || "").trim();
   if (wanted && !names.includes(wanted)) throw new Error(`Sheet "${wanted}" not found in ${file.name}`);
-  const sheet = wanted || guessRosterSheet(names);
-  const parsed = parseRosterWorkbook(wb, sheet);
-  const range = rosterRangeFromToday(parsed.dateRange, todayIso);
-  if (!range) return `Sheet "${sheet}" has no days from today on - nothing to import`;
-  const selected = parsed.entries.filter((e) => e.date >= range.from && e.date <= range.to);
-  const res = await replaceRosterRange(selected, range);
-  if (res?.queued) throw new Error("The server could not be reached - not saved");
-  const filled = selected.filter((e) => !e.clearExisting).length;
-  return `Sheet "${sheet}": ${range.from} → ${range.to} replaced, ${res?.removed ?? 0} old cell(s) removed, ${filled} written (${parsed.pilots.length} pilots)`;
+
+  // A sheet named in the settings is used as before: today to its end.
+  // Left blank: one sheet per year (rosterSheetsByYear), each for its own year.
+  const plan = wanted
+    ? [{ sheet: wanted, year: null }]
+    : (rosterSheetsByYear(names, todayIso).length ? rosterSheetsByYear(names, todayIso) : [{ sheet: guessRosterSheet(names), year: null }]);
+
+  const lines = [];
+  for (const { sheet, year } of plan) {
+    const parsed = parseRosterWorkbook(wb, sheet);
+    let range = rosterRangeFromToday(parsed.dateRange, todayIso);
+    if (range && year) {
+      const from = range.from > `${year}-01-01` ? range.from : `${year}-01-01`;
+      const to = range.to < `${year}-12-31` ? range.to : `${year}-12-31`;
+      range = from <= to ? { from, to } : null;
+    }
+    if (!range) { lines.push(`Sheet "${sheet}" has no days from today on${year ? ` in ${year}` : ""} - nothing to import`); continue; }
+    const selected = parsed.entries.filter((e) => e.date >= range.from && e.date <= range.to);
+    const res = await replaceRosterRange(selected, range);
+    if (res?.queued) throw new Error("The server could not be reached - not saved");
+    const filled = selected.filter((e) => !e.clearExisting).length;
+    lines.push(`Sheet "${sheet}": ${range.from} → ${range.to} replaced, ${res?.removed ?? 0} old cell(s) removed, ${filled} written (${parsed.pilots.length} pilots)`);
+  }
+  return lines.join("\n");
 }
 
 export async function importTrainingFile(file) {
