@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCrewDisplay, setCrewDisplay } from "./crewDisplay.js";
-import { useStatusDisplayStyle, setStatusDisplayStyle } from "../utils/statusDisplayStyle.js";
+import { useStatusStyleChoice, setOwnStatusStyle } from "../utils/statusDisplayStyle.js";
 import { prefetchForOffline, PREFETCH_COVERAGE } from "../services/offlinePrefetch.js";
 import { getPairedPilotCode } from "../services/webDatabase.js";
 import { credentialStatus, forgetCredential } from "../services/offlineLogin.js";
@@ -179,15 +179,17 @@ export default function CrewSettings() {
 }
 
 // Bars or round gauges for DT / FT / T/O / L/D / I.APP on My Status
-// (statusDisplayStyle.js). This browser only, like the rest of Display.
+// (statusDisplayStyle.js). "Admin default" follows the company style Admin
+// set; Bars / Gauges is this browser's own choice.
 function StatusStyleRow() {
-  const style = useStatusDisplayStyle();
+  const { own, company } = useStatusStyleChoice();
   return (
     <div className="crewset-row">
       <span className="crewset-label">Status Style</span>
       <div className="crewset-choices">
-        <button className={style === "bar" ? "active" : ""} onClick={() => setStatusDisplayStyle("bar")}>▬ Bars</button>
-        <button className={style === "gauge" ? "active" : ""} onClick={() => setStatusDisplayStyle("gauge")}>◔ Gauges</button>
+        <button className={own === null ? "active" : ""} onClick={() => setOwnStatusStyle(null)}>Admin default ({company === "gauge" ? "Gauges" : "Bars"})</button>
+        <button className={own === "bar" ? "active" : ""} onClick={() => setOwnStatusStyle("bar")}>▬ Bars</button>
+        <button className={own === "gauge" ? "active" : ""} onClick={() => setOwnStatusStyle("gauge")}>◔ Gauges</button>
       </div>
     </div>
   );

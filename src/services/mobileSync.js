@@ -209,6 +209,12 @@ export async function pullFleetConfig() {
   return pullAppSettingKey("fleet_config");
 }
 
+// Admin's company Status Display style (bars / gauges) - see
+// utils/statusDisplayStyle.js.
+export async function pullStatusDisplayStyle() {
+  return pullAppSettingKey("status_display_style");
+}
+
 // Best-effort presence ping for the "Connected Devices" monitor in the PC
 // app's Admin Setting (see electron/sync.cjs's matching pushHeartbeat()).
 // Never throws - a failed heartbeat must never fail or block the rest of a
@@ -267,6 +273,7 @@ export async function syncNow() {
     await pullFtlLimits();
     await pullBranding();
     await pullFleetConfig();
+    await pullStatusDisplayStyle();
     status.lastSyncAt = new Date().toISOString();
     status.lastError = null;
     return { ok: true, pushed, pulled };

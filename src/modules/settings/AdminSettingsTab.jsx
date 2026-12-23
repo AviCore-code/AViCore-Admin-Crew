@@ -11,7 +11,7 @@ import LineSettingsPanel from "./LineSettingsPanel.jsx";
 import AdminUsersPanel from "./AdminUsersPanel.jsx";
 import AdminTabLockPanel from "./AdminTabLockPanel.jsx";
 import "./Settings.css";
-import { useStatusDisplayStyle, setStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
+import { useStatusStyleChoice, saveCompanyStatusStyle } from "../../utils/statusDisplayStyle.js";
 
 // Injected by Vite from package.json's version (see vite.config.js). Guarded
 // so this file still renders if the define is ever missing.
@@ -942,26 +942,34 @@ export default function AdminSettingsTab() {
   );
 }
 
-// Bars or round gauges for DT / FT / T/O / L/D / I.APP in the All Status
-// breakdown (statusDisplayStyle.js). Per machine, like Sound.
+// Company-wide style for DT / FT / T/O / L/D / I.APP (statusDisplayStyle.js):
+// All Status here, and the default for every Crew web / phone / PC install.
+// Crew can still override it for themselves in their own Settings.
 function StatusDisplayCard() {
-  const style = useStatusDisplayStyle();
+  const { company } = useStatusStyleChoice();
+  const [msg, setMsg] = useState("");
+  async function choose(style) {
+    setMsg("Saving...");
+    try { await saveCompanyStatusStyle(style); setMsg("Saved - Crew follows this unless they picked their own."); }
+    catch (e) { setMsg("Save failed: " + (e?.message || e)); }
+  }
   return (
     <div className="settings-card">
       <div className="module-header settings-subheader">
         <div>
           <h2>Status Display</h2>
-          <p>How DT, FT, 168 h cycle, T/O, L/D and I.APP are drawn in All Status. This setting is per-machine and is not synced to other devices.</p>
+          <p>How DT, FT, 168 h cycle, T/O, L/D and I.APP are drawn - in All Status and, by default, for all Crew (Crew may change it for themselves in their Settings).</p>
         </div>
       </div>
       <label className="settings-toggle">
-        <input type="radio" name="status-style" checked={style === "bar"} onChange={() => setStatusDisplayStyle("bar")} />
+        <input type="radio" name="status-style" checked={company === "bar"} onChange={() => choose("bar")} />
         <span>Horizontal bars (original)</span>
       </label>
       <label className="settings-toggle">
-        <input type="radio" name="status-style" checked={style === "gauge"} onChange={() => setStatusDisplayStyle("gauge")} />
+        <input type="radio" name="status-style" checked={company === "gauge"} onChange={() => choose("gauge")} />
         <span>Round gauges</span>
       </label>
+      {msg && <p style={{ margin: "8px 0 0", fontSize: 12, color: "#94a3b8" }}>{msg}</p>}
     </div>
   );
 }
