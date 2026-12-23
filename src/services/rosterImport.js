@@ -70,20 +70,56 @@ function findDateRow(ws, range) {
 //   3. "RR <year>"
 // falling back to the first sheet. The person can still change it in the
 // dropdown before anything is imported.
-export function guessRosterSheet(names) {
-  const list = (names || []).map((n) => ({ n, t: String(n).trim() }));
-  const pattern = /^RR\s?(\d{4})(?:\s*_\s*Add Training(?:\s*\((MP)\))?)?$/i;
-  const candidates = list
-    .map(({ n, t }) => {
-      const m = t.match(pattern);
-      if (!m) return null;
-      const isMp = /\(MP\)\s*$/i.test(t);
-      const isAddTraining = /Add Training/i.test(t);
-      return { n, year: Number(m[1]), rank: isMp ? 0 : isAddTraining ? 1 : 2 };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.year - a.year || a.rank - b.rank);
-  return candidates.length ? candidates[0].n : list[0]?.n;
+// Every roster sheet the workbook names, scored. Lower rank = preferred:
+//   0  RR <year>_Add Training (MP)  - the planning copy (2026: Capt. Weera
+//      keeps this one, not the "(mooping)" or "(SIM)" copies)
+//   1  RR <year>_Add Training
+//   2  Pilot schedule <year>  - how the 2027 roster is named
+//   3  RR <year>
+// Other copies such as "(SIM)" or "(mooping)" are never picked by themselves.
+function rosterSheetCandidates(names) {
+  const rules = [
+    [/^RR\s?(\d{4})\s*_\s*Add Training\s*\(MP\)$/i, 0],
+    [/^RR\s?(\d{4})\s*_\s*Add Training$/i, 1],
+    [/^Pilot\s+schedule\s*(\d{4})$/i, 2],
+    [/^RR\s?(\d{4})$/i, 3],
+  ];
+  const out = [];
+  for (const n of names || []) {
+    const t = String(n).trim();
+    for (const [re, rank] of rules) {
+      const m = t.match(re);
+      if (m) { out.push({ n, year: Number(m[1]), rank }); break; }
+    }
+  }
+  return out;
+}
+
+// Which sheet the Import panel pre-selects: the preferred sheet of THIS year
+// (in December 2026 that is still the 2026 MP sheet, not "Pilot schedule
+// 2027"); with no sheet for this year, the latest year present; else the
+// first sheet. The person can still change it in the dropdown.
+export function guessRosterSheet(names, todayIso = new Date().toISOString().slice(0, 10)) {
+  const thisYear = Number(String(todayIso).slice(0, 4));
+  const c = rosterSheetCandidates(names).sort((a, b) =>
+    (b.year === thisYear) - (a.year === thisYear) || b.year - a.year || a.rank - b.rank);
+  return c.length ? c[0].n : (names || [])[0];
+}
+
+// Auto Import: one sheet per year, this year and every later year present -
+// e.g. "RR 2026_Add Training (MP)" for the rest of 2026 and "Pilot
+// schedule 2027" for 2027 (Capt. Weera, Dec 2026). Each sheet is used ONLY for
+// its own year's days: the 2027 sheet also carries December 2026, and that
+// month still comes from the 2026 sheet.
+export function rosterSheetsByYear(names, todayIso) {
+  const thisYear = Number(String(todayIso || "").slice(0, 4)) || new Date().getFullYear();
+  const best = new Map();
+  for (const c of rosterSheetCandidates(names)) {
+    if (c.year < thisYear) continue;
+    const cur = best.get(c.year);
+    if (!cur || c.rank < cur.rank) best.set(c.year, c);
+  }
+  return [...best.values()].sort((a, b) => a.year - b.year).map(({ n, year }) => ({ sheet: n, year }));
 }
 
 export function listRosterSheetNames(workbook) {
