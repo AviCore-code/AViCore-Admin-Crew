@@ -83,7 +83,7 @@ export async function updateDutyEntry(_code, id, entry) {
 // pullFtlLimits/pullBranding/pullFleetConfig - targeted fetches, not a full
 // app_settings mirror), so this ignores any other key rather than
 // pretending to support the full desktop Settings surface.
-const MOBILE_SETTING_KEYS = new Set(["ftl_limits", "customer_branding", "fleet_config"]);
+const MOBILE_SETTING_KEYS = new Set(["ftl_limits", "customer_branding", "fleet_config", "status_display_style"]);
 export async function getSetting(key) {
   if (!MOBILE_SETTING_KEYS.has(key)) return null;
   const row = await get("SELECT value_json FROM app_settings WHERE key=?", [key]);

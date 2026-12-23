@@ -3,7 +3,8 @@ import { listExperience, listDutyEntriesByPilot, getSetting, exportLogbookPdf, g
 import { DEFAULT_FTL_LIMITS, withFtlDefaults } from "../../utils/ftlLimits.js";
 import { checkRecoveryRest168 } from "../../utils/dutyPeriods.js";
 import { computeStats, computeTomorrowAvailability, decimalToHHMM } from "../../utils/statusCompute.js";
-import { Bar, CurrencySection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { CurrencySection, DutyFlightSection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { useStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 import "./MyStatus.css";
 
 // The limits themselves are company-editable at Settings > FTL Limits.
@@ -57,8 +58,9 @@ export default function MyStatus() {
     }
   }
 
+  const displayStyle = useStatusDisplayStyle();
   return (
-    <div className={`mystatus-page${fullScreen ? " page-fullscreen" : ""}`}>
+    <div className={`mystatus-page${fullScreen ? " page-fullscreen" : ""}${displayStyle === "gauge" ? " mystatus-gauge-mode" : ""}`}>
       <div className="module-header no-print" style={{ justifyContent: "flex-end" }}>
         <div style={{ display: "flex", gap: "10px", alignItems: "flex-end" }}>
           <label className="mystatus-pilot">
@@ -100,19 +102,7 @@ export default function MyStatus() {
           <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
           <RecoveryRestCard result={recoveryRest} limits={limits} />
 
-          <h3 className="mystatus-section">Duty Time (Rolling)</h3>
-          <div className="mystatus-grid">
-            <Bar label="DT 7D" value={stats.dt7d} limit={limits.dt7d} />
-            <Bar label="DT 14D" value={stats.dt14d} limit={limits.dt14d} />
-            <Bar label="DT 28D" value={stats.dt28d} limit={limits.dt28d} />
-          </div>
-
-          <h3 className="mystatus-section">Flight Time (Rolling)</h3>
-          <div className="mystatus-grid">
-            <Bar label="FT 7D" value={stats.ft7d} limit={limits.ft7d} />
-            <Bar label="FT 28D" value={stats.ft28d} limit={limits.ft28d} />
-            <Bar label="FT 365D" value={stats.ft365d} limit={limits.ft365d} />
-          </div>
+          <DutyFlightSection stats={stats} limits={limits} />
 
           <h3 className="mystatus-section">Available for Tomorrow (duty until {tomorrow.endTime})</h3>
           <div className="mystatus-avail">

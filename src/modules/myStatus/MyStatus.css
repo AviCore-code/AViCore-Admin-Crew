@@ -11,6 +11,9 @@
 .mystatus-section:first-of-type{margin-top:0}
 
 .mystatus-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+/* DT + FT wrapper (DutyFlightSection): a plain block with bars; its two
+   headings keep the normal section spacing (not "first on the page"). */
+.mystatus-dtft > div > .mystatus-section{margin-top:22px}
 
 /* "Available for Tomorrow" planning cards */
 .mystatus-avail{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -31,6 +34,7 @@
 /* "Gauge" display style (statusDisplayStyle.js): same card as the bar, a
    240-degree dial instead of the track. Colours match the bar fills. */
 .mystatus-gauge{display:flex;flex-direction:column}
+.mystatus-lbl-short{display:none}
 .mystatus-gauge-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .mystatus-gauge-svg{width:100%;max-width:190px;align-self:center;display:block;overflow:visible}
 .mystatus-gauge-track{fill:none;stroke:#1e293b;stroke-width:10;stroke-linecap:round}
@@ -41,6 +45,69 @@
 .mystatus-gauge-tick{stroke:#e2e8f0;stroke-width:2;stroke-linecap:round;opacity:.7}
 .mystatus-gauge-main{fill:#f1f5f9;font:800 17px ui-monospace,Consolas,monospace;text-anchor:middle;font-variant-numeric:tabular-nums}
 .mystatus-gauge-sub{fill:#94a3b8;font:600 10px ui-monospace,Consolas,monospace;text-anchor:middle}
+/* Gauges on PC / iPad / tablet: the whole status on one screen, no
+   scrolling (Capt. Weera, 23 Dec 2026) - smaller dials, DT and FT groups
+   side by side, the five currency dials on one row. */
+.mystatus-gauge-mode .mystatus-section,
+.mystatus-gauge-mode .mystatus-dtft > div > .mystatus-section{margin:14px 0 8px}
+.mystatus-gauge-mode .mystatus-gauge{padding:10px 12px 4px}
+.mystatus-gauge-mode .mystatus-gauge .mystatus-bar-head{margin-bottom:0}
+.mystatus-gauge-mode .mystatus-gauge-svg{max-width:132px}
+.mystatus-gauge-mode .mystatus-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mystatus-gauge-mode .mystatus-gauge-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.mystatus-gauge-mode .mystatus-avail-foot{margin-top:4px}
+/* DT beside FT only where six dials fit across (PC, iPad landscape);
+   iPad portrait / tablets have the height to stack them instead. */
+@media (min-width:1024px){
+  .mystatus-gauge-mode .mystatus-dtft{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+}
+@media (max-width:1023px){
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-lbl-short{display:inline}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-lbl-short + .mystatus-lbl-full{display:none}
+}
+
+/* Gauges on a phone held upright (Capt. Weera, 23 Dec 2026): everything on
+   one screen instead of one big dial per row - three dials across, status as
+   a coloured dot (the arc already carries the colour; the full word stays
+   in the dial's aria-label), 168 h dial beside its two text cards, tighter
+   headings. Only My Status in gauge mode; bars keep their own layout. */
+@media (max-width:600px){
+  .mystatus-gauge-mode .mystatus-section,
+  .mystatus-gauge-mode .mystatus-dtft > div > .mystatus-section{margin:10px 0 5px;font-size:10px}
+  .mystatus-gauge-mode .mystatus-grid,
+  .mystatus-gauge-mode .mystatus-gauge-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .mystatus-gauge-mode .mystatus-gauge{padding:6px 6px 2px;border-radius:10px}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-bar-head{font-size:10.5px;margin-bottom:0;gap:4px}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-bar-head span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-badge{font-size:0;padding:0;width:9px;height:9px;border-radius:50%;flex:none}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-badge.ok{background:#4ade80}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-badge.warn{background:#f59e0b}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-badge.exc{background:#ef4444}
+  .mystatus-gauge-mode .mystatus-gauge .mystatus-badge.info{background:#94a3b8}
+  .mystatus-gauge-mode .mystatus-gauge-svg{max-width:none}
+  .mystatus-gauge-mode .mystatus-lbl-short{display:inline}
+  .mystatus-gauge-mode .mystatus-lbl-short + .mystatus-lbl-full{display:none}
+  /* currency: all five on one row, bigger figures inside the smaller dials */
+  .mystatus-gauge-mode .mystatus-gauge-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-gauge{padding:5px 3px 1px;border-radius:8px}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-bar-head{font-size:9px;letter-spacing:-.01em}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-badge{width:7px;height:7px}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-gauge-main{font-size:20px}
+  .mystatus-gauge-mode .mystatus-gauge-grid .mystatus-gauge-sub{font-size:14px;transform:translateY(4px)}
+  .mystatus-gauge-mode .mystatus-rr-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px}
+  .mystatus-gauge-mode .mystatus-rr-grid > .mystatus-gauge{grid-column:1;grid-row:1 / span 2;justify-content:center}
+  .mystatus-gauge-mode .mystatus-rr-grid > .mystatus-gauge .mystatus-bar-head{align-self:stretch;margin-bottom:6px}
+  .mystatus-gauge-mode .mystatus-rr-grid > .mystatus-metric{grid-column:2;padding:7px 9px;border-radius:10px}
+  .mystatus-gauge-mode .mystatus-rr-grid .mystatus-metric-label{font-size:10px;margin-bottom:2px}
+  .mystatus-gauge-mode .mystatus-rr-grid .mystatus-metric-row{font-size:10px;gap:6px;align-items:flex-start;line-height:1.3}
+  .mystatus-gauge-mode .mystatus-rr-grid .mystatus-note{font-size:10px;margin-top:3px}
+  .mystatus-gauge-mode .mystatus-avail{grid-template-columns:1fr 1fr;gap:6px}
+  .mystatus-gauge-mode .mystatus-avail-card{padding:7px 10px;gap:2px;border-radius:10px}
+  .mystatus-gauge-mode .mystatus-avail-label{font-size:9.5px}
+  .mystatus-gauge-mode .mystatus-avail-value{font-size:18px}
+  .mystatus-gauge-mode .mystatus-avail-note{font-size:9.5px}
+  .mystatus-gauge-mode .mystatus-avail-foot{display:none}
+}
 @media print{
   .mystatus-gauge-track{stroke:#cbd5e1}
   .mystatus-gauge-main{fill:#0f172a}

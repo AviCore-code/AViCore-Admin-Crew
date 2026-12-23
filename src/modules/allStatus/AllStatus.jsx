@@ -3,7 +3,8 @@ import { getSetting, exportLogbookPdf, listTraining } from "../../services/deskt
 import { isAlertsOff } from "../../utils/trainingDue.js";
 import { DEFAULT_FTL_LIMITS } from "../../utils/ftlLimits.js";
 import { decimalToHHMM, classify, STATUS_LABEL, loadAllPilotStatusRows } from "../../utils/statusCompute.js";
-import { Bar, CurrencySection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { CurrencySection, DutyFlightSection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { useStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 import "../myStatus/MyStatus.css";
 import "./AllStatus.css";
 
@@ -165,6 +166,7 @@ function MinHoursCell({ value, min }) {
 
 function AllStatusRow({ row, limits, expanded, onToggle }) {
   const { pilot, entries, stats, recoveryRest, status } = row;
+  const displayStyle = useStatusDisplayStyle();
   const toCount = stats.toDay90 + stats.toNight90;
   const landCount = stats.landDay90 + stats.landNight90;
   return (
@@ -186,7 +188,7 @@ function AllStatusRow({ row, limits, expanded, onToggle }) {
       </button>
 
       {expanded && (
-        <div className="allstatus-detail">
+        <div className={`allstatus-detail${displayStyle === "gauge" ? " mystatus-gauge-mode" : ""}`}>
           {entries.length === 0 ? (
             <div className="mystatus-empty">No Daily Duty records yet for this pilot.</div>
           ) : (
@@ -194,19 +196,7 @@ function AllStatusRow({ row, limits, expanded, onToggle }) {
               <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
               <RecoveryRestCard result={recoveryRest} limits={limits} />
 
-              <h3 className="mystatus-section">Duty Time (Rolling)</h3>
-              <div className="mystatus-grid">
-                <Bar label="DT 7D" value={stats.dt7d} limit={limits.dt7d} />
-                <Bar label="DT 14D" value={stats.dt14d} limit={limits.dt14d} />
-                <Bar label="DT 28D" value={stats.dt28d} limit={limits.dt28d} />
-              </div>
-
-              <h3 className="mystatus-section">Flight Time (Rolling)</h3>
-              <div className="mystatus-grid">
-                <Bar label="FT 7D" value={stats.ft7d} limit={limits.ft7d} />
-                <Bar label="FT 28D" value={stats.ft28d} limit={limits.ft28d} />
-                <Bar label="FT 365D" value={stats.ft365d} limit={limits.ft365d} />
-              </div>
+              <DutyFlightSection stats={stats} limits={limits} />
 
               <h3 className="mystatus-section">Currency (90 / 180 Days)</h3>
               <CurrencySection stats={stats} limits={limits} />
