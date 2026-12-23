@@ -193,3 +193,25 @@ describe("DutyHistory - show Captains or Co-pilots only", () => {
     expect(rowFor("CSU")).toBeTruthy();
   });
 });
+
+describe("COM on the roster (Capt. Weera, 23 Dec 2026)", () => {
+  it("COM days are red cells with red text, and say why", async () => {
+    const d = (n) => isoAddDays(today, n);
+    const roster = async () => [
+      { pilot_code: "CSU", date: d(1), code: "COM" },
+      { pilot_code: "CSU", date: d(2), code: "COM" },
+      { pilot_code: "CSU", date: d(3), code: "O" },
+    ];
+    render(<DutyHistory loadRows={loader()} loadRoster={roster} />);
+    await screen.findByText("CSU");
+    const cells = [...rowFor("CSU").querySelectorAll(".dutyhist-ahead")];
+    expect(cells.slice(0, 3).map((c) => c.classList.contains("rostered-redcell"))).toEqual([true, true, false]);
+    expect(cells[0].title).toMatch(/^Roster: COM - not available/);
+  });
+
+  it("a COM day never counts as green when sorting for planning", () => {
+    const h = { ahead: [{ iso: "2026-12-24", status: "ok" }, { iso: "2026-12-25", status: "ok" }, { iso: "2026-12-26", status: "ok" }] };
+    const roster = new Map([["2026-12-24", "COM"], ["2026-12-25", "O,COM"]]);
+    expect(nextWeekScore(h, roster, new Set())).toEqual({ green: 1, off: 2, red: 2 });
+  });
+});
