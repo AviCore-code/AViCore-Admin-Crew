@@ -3,7 +3,7 @@ import { getSetting, exportLogbookPdf, listTraining } from "../../services/deskt
 import { isAlertsOff } from "../../utils/trainingDue.js";
 import { DEFAULT_FTL_LIMITS } from "../../utils/ftlLimits.js";
 import { decimalToHHMM, classify, STATUS_LABEL, loadAllPilotStatusRows } from "../../utils/statusCompute.js";
-import { CurrencySection, DutyFlightSection, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
+import { CurrencySection, DutyFlightSection, GaugeOverview, RecoveryRestCard } from "../../components/StatusDisplay.jsx";
 import { useStatusDisplayStyle } from "../../utils/statusDisplayStyle.js";
 import "../myStatus/MyStatus.css";
 import "./AllStatus.css";
@@ -192,15 +192,24 @@ function AllStatusRow({ row, limits, expanded, onToggle }) {
           {entries.length === 0 ? (
             <div className="mystatus-empty">No Daily Duty records yet for this pilot.</div>
           ) : (
-            <>
-              <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
-              <RecoveryRestCard result={recoveryRest} limits={limits} />
+            displayStyle === "gauge" ? (
+              <>
+                <h3 className="mystatus-section">FTL Limits &amp; Currency</h3>
+                <GaugeOverview stats={stats} limits={limits} recoveryRest={recoveryRest} />
+                <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
+                <RecoveryRestCard result={recoveryRest} limits={limits} hideBar />
+              </>
+            ) : (
+              <>
+                <h3 className="mystatus-section">168 Hr Duty Cycle / Recovery Rest</h3>
+                <RecoveryRestCard result={recoveryRest} limits={limits} />
 
-              <DutyFlightSection stats={stats} limits={limits} />
+                <DutyFlightSection stats={stats} limits={limits} />
 
-              <h3 className="mystatus-section">Currency (90 / 180 Days)</h3>
-              <CurrencySection stats={stats} limits={limits} />
-            </>
+                <h3 className="mystatus-section">Currency (90 / 180 Days)</h3>
+                <CurrencySection stats={stats} limits={limits} />
+              </>
+            )
           )}
         </div>
       )}

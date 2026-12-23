@@ -5,12 +5,12 @@ import { useStatusDisplayStyle, gaugeArcPath, gaugeTick } from "../utils/statusD
 // statusDisplayStyle.js). `frac` is how full the arc is (0..1); `tick` marks
 // a threshold on the dial (warning level for a limit, the minimum for a
 // currency). Same card, label and badge as the bar, so the grids line up.
-export function Gauge({ label, short, s, frac, tick, main, sub }) {
+export function Gauge({ label, short, group, s, frac, tick, main, sub }) {
   const path = gaugeArcPath();
   const t = tick != null ? gaugeTick(tick) : null;
   const pct = Math.max(0, Math.min(100, frac * 100));
   return (
-    <div className="mystatus-bar mystatus-gauge" role="img" aria-label={`${label}: ${main}${sub ? " " + sub : ""} — ${STATUS_LABEL[s]}`}>
+    <div className={`mystatus-bar mystatus-gauge${group ? " g-" + group : ""}`} role="img" aria-label={`${label}: ${main}${sub ? " " + sub : ""} — ${STATUS_LABEL[s]}`}>
       <div className="mystatus-bar-head">
         {/* short name: used where the dials are small (phone, gauge mode) */}
         <span>{short && <span className="mystatus-lbl-short">{short}</span>}<span className="mystatus-lbl-full">{label}</span></span>
@@ -23,6 +23,49 @@ export function Gauge({ label, short, s, frac, tick, main, sub }) {
         <text x="60" y="62" className="mystatus-gauge-main">{main}</text>
         {sub && <text x="60" y="78" className="mystatus-gauge-sub">{sub}</text>}
       </svg>
+    </div>
+  );
+}
+
+// Gauge style: every limit and currency figure as one row of dials, in the
+// same order as the All Status table columns (Capt. Weera, 23 Dec 2026).
+// Each group has its own light card tint - 168 h cycle, DT, FT, currency -
+// so the row reads in blocks without section headings. Wraps to 6 / 4 per
+// row on tablets and phones (MyStatus.css .mystatus-strip).
+export function GaugeOverview({ stats, limits, recoveryRest }) {
+  const rr = recoveryRest;
+  const lim = (group, short, value, limit, sOverride) => {
+    const s = sOverride || classify(value, limit);
+    return (
+      <Gauge key={short} group={group} label={short} s={s}
+        frac={Math.min(1, value / limit.max)}
+        tick={limit.warn != null && limit.max ? limit.warn / limit.max : null}
+        main={decimalToHHMM(value)} sub={`/ ${decimalToHHMM(limit.max)}`} />
+    );
+  };
+  const min = (short, value, minimum, hhmm) => (
+    <MinGauge key={short} group="cur" label={short} value={value} min={minimum}
+      s={value >= minimum ? "ok" : "warn"}
+      main={hhmm ? decimalToHHMM(value) : String(value)}
+      unit={`/ ≥${hhmm ? decimalToHHMM(minimum) : minimum}`} />
+  );
+  const toCount = stats.toDay90 + stats.toNight90;
+  const landCount = stats.landDay90 + stats.landNight90;
+  return (
+    <div className="mystatus-strip">
+      {lim("cyc", "168H CYCLE", rr.ongoing ? 0 : (rr.hoursSinceLastRest ?? 0),
+        { warn: limits.recoveryRestCycleWarnHours ?? 132, max: limits.recoveryRestCycleMaxHours }, rr.status)}
+      {lim("dt", "DT 7D", stats.dt7d, limits.dt7d)}
+      {lim("dt", "DT 14D", stats.dt14d, limits.dt14d)}
+      {lim("dt", "DT 28D", stats.dt28d, limits.dt28d)}
+      {lim("ft", "FT 7D", stats.ft7d, limits.ft7d)}
+      {lim("ft", "FT 28D", stats.ft28d, limits.ft28d)}
+      {lim("ft", "FT 365D", stats.ft365d, limits.ft365d)}
+      {min("FT 90D", stats.ft90d, limits.ft90dMin, true)}
+      {min("T/O 90D", toCount, limits.takeoffLandingMin90d)}
+      {min("L/D 90D", landCount, limits.takeoffLandingMin90d)}
+      {min("I.APP 180D", stats.iApp180, limits.iappMin180d)}
+      {min("IFR 180D", stats.ifr180, limits.ifrMin180d, true)}
     </div>
   );
 }
@@ -55,9 +98,9 @@ export function DutyFlightSection({ stats, limits }) {
 
 // "Must reach at least" figures (T/O, L/D, I.APP, IFR, FT 90D) as a gauge:
 // the dial fills up to the minimum, full once it is met.
-function MinGauge({ label, short, value, min, s, main, unit }) {
+function MinGauge({ label, short, group, value, min, s, main, unit }) {
   const frac = min > 0 ? Math.min(1, (Number(value) || 0) / min) : 1;
-  return <Gauge label={label} short={short} s={s} frac={frac} main={main} sub={unit} />;
+  return <Gauge label={label} short={short} group={group} s={s} frac={frac} main={main} sub={unit} />;
 }
 
 // Wraps in mystatus-note styling, red for a hard violation, amber otherwise.
@@ -136,7 +179,7 @@ export function CurrencySection({ stats, limits }) {
 // cycle only resets when that rest is closed by the next duty. The next
 // Recovery Rest must START within cycleMaxHours of the cycle start
 // (OPS-CM-01 7.12.4).
-export function RecoveryRestCard({ result, limits }) {
+export function RecoveryRestCard({ result, limits, hideBar = false }) {
   const { lastQualifyingRestStart, lastQualifyingRestEnd, hoursSinceLastRest, ongoing, ongoingRestStart, restInProgress, restInProgressStart, status } = result;
   const deadline = lastQualifyingRestEnd
     ? new Date(lastQualifyingRestEnd.getTime() + limits.recoveryRestCycleMaxHours * 3600000)
@@ -151,7 +194,7 @@ export function RecoveryRestCard({ result, limits }) {
   const restHours = restStart ? ((restEnd || now) - restStart) / 3600000 : null;
 
   return (
-    <div className="mystatus-metric-grid mystatus-rr-grid">
+    <div className="mystatus-metric-grid">
       <div className="mystatus-metric">
         <div className="mystatus-metric-label">Current 168 hr Duty Cycle</div>
         <div className="mystatus-metric-row">
@@ -172,7 +215,7 @@ export function RecoveryRestCard({ result, limits }) {
           <div className="mystatus-note">The 168 hr cycle will start counting at the next return to duty.</div>
         )}
       </div>
-      <Bar
+      {!hideBar && <Bar
         label="168 hrs. Duty Cycle"
         short="168 HR"
         // Once the ongoing rest already qualifies (36h+/2 nights, checked
@@ -189,7 +232,7 @@ export function RecoveryRestCard({ result, limits }) {
         value={ongoing ? 0 : (hoursSinceLastRest ?? 0)}
         limit={{ warn: limits.recoveryRestCycleWarnHours ?? 132, max: limits.recoveryRestCycleMaxHours }}
         s={status}
-      />
+      />}
       <div className="mystatus-metric">
         <div className="mystatus-metric-label">Latest Recovery Rest</div>
         <div className="mystatus-metric-row">
