@@ -64,10 +64,11 @@ export function nextWeekScore(h, rosterDays, preOffRr, simMarks = null) {
     // day that can be flown, whatever its colour - it never counts as green.
     const cat = remarkLabel(rosterDays?.get(a.iso))?.category;
     const away = cat === "rest" || cat === "off" || cat === "leave";
-    const off = rosterOffLabel(rosterDays?.get(a.iso), a.iso, preOffRr) || away;
+    const com = !!rosterComLabel(rosterDays?.get(a.iso));
+    const off = rosterOffLabel(rosterDays?.get(a.iso), a.iso, preOffRr) || away || com;
     if (off) score.off++;
     else if (a.status === "ok") score.green++;
-    if (a.status === "exc" || cat === "leave" || cat === "off") score.red++;   // OFF / leave show as a red cell
+    if (a.status === "exc" || cat === "leave" || cat === "off" || com) score.red++;   // OFF / leave / COM show as a red cell
   }
   return score;
 }
@@ -86,6 +87,14 @@ export function sortForPlanning(list) {
     || left(b.h.ahead[0]?.left) - left(a.h.ahead[0]?.left)
     || left(b.h.ahead[0]?.dtLeft) - left(a.h.ahead[0]?.dtLeft)
     || String(a.pilot.code || "").localeCompare(String(b.pilot.code || "")));
+}
+
+// "COM" on the roster (Capt. Weera, 23 Dec 2026): the pilot is committed
+// elsewhere that day, so the Next-14-days cell is red like OFF / leave.
+// Matches COM on its own or as part of a combo cell ("O,COM").
+export function rosterComLabel(rawCode) {
+  const parts = String(rawCode || "").toUpperCase().split(",").map((p) => p.trim());
+  return parts.includes("COM") ? "COM" : null;
 }
 
 // "VL" / "SL" (as written on the roster) on a leave day, else null.
@@ -340,7 +349,7 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
         <div className="dutyhist-legend-body">
           <span><b className="dutyhist-swatch flight" /> Flight day: <b>FT</b> on top, DT below · <b className="dutyhist-swatch nonflight" /> Non-flight duty (DSB / NSB / GT …) with DT</span>
           <span>Next {AHEAD_DAYS} days: <b>FT left</b> / DT left / 168h cycle (hours until a 36h Recovery Rest must start; RR ✓ = resting now). Counts recorded duty only.</span>
-          <span><b className="dutyhist-swatch exc" /> <b className="dutyhist-offtext">red text on a red cell</b> = roster OFF, SL / VL leave, or a limit reached (not available) · <b className="dutyhist-offtext">Red text</b> only = the RR pair right before a 7-day OFF</span>
+          <span><b className="dutyhist-swatch exc" /> <b className="dutyhist-offtext">red text on a red cell</b> = roster OFF, COM, SL / VL leave, or a limit reached (not available) · <b className="dutyhist-offtext">Red text</b> only = the RR pair right before a 7-day OFF</span>
           <span><b className="dutyhist-simtag">S/T</b> positioning to / from the sim · <b className="dutyhist-simtag">S</b> sim training · <b className="dutyhist-simtag">Free · S/T −3</b> keep free of duty before S/T (DT 7D on S/T must cover 10h a trip day; FT 4h a sim day) · <b className="dutyhist-simtag">RR ok</b> an RR here carries the trip in the 168h cycle</span>
           <span>🖱 Drag the table to move it.</span>
         </div>
@@ -429,16 +438,17 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
                     // SL / VL: the pilot is away on leave - a red CELL, not
                     // just red text (Capt. Weera).
                     const leave = rosterLeaveLabel(rosterDays?.get(a.iso));
-                    const why = leave ? `Roster: ${leave} - on leave, not available` : off ? `Roster: ${off} - not available` : "";
+                    const com = rosterComLabel(rosterDays?.get(a.iso));
+                    const why = leave ? `Roster: ${leave} - on leave, not available` : com ? "Roster: COM - not available" : off ? `Roster: ${off} - not available` : "";
                     // Capt. Weera: VL / SL / OFF (and a limit reached) = red
                     // text on a red cell; the RR pair before a 7-day OFF = red
                     // text only.
-                    const redCell = !!leave || off === "OFF";
+                    const redCell = !!leave || off === "OFF" || !!com;
                     const redText = off === "RR";
                     // Sim training (Capt. Weera): the 7 days before S/T and
                     // the trip itself are marked, so the run-up is planned.
                     const sim = simMarks?.get(a.iso);
-                    const awayDay = !!leave || !!off || ["rest", "off", "leave"].includes(remarkLabel(rosterDays?.get(a.iso))?.category);
+                    const awayDay = !!leave || !!off || !!com || ["rest", "off", "leave"].includes(remarkLabel(rosterDays?.get(a.iso))?.category);
                     const simCls = sim ? (sim.kind === "trip" ? " sim-trip" : sim.kind === "after" ? (sim.left < 24 ? " sim-after-rr" : " sim-after") : sim.rrOk && !awayDay ? " sim-rrok" : sim.keepFree && !awayDay ? " sim-keepfree" : " sim-lead") : "";
                     const simTag = sim ? (sim.kind === "trip" ? (sim.code || "SIM") : sim.kind === "after" ? (sim.left < 24 ? "RR · after S/T" : `${Math.floor(sim.left)}h · after S/T`) : awayDay ? `S/T −${sim.daysTo}` : sim.rrOk ? `RR ok · S/T −${sim.daysTo}` : sim.keepFree ? `Free · S/T −${sim.daysTo}` : `≤${decimalToHHMM(sim.spare)} · S/T −${sim.daysTo}`) : "";
                     const tip = [why, sim ? simMarkText(sim) : "", aheadTitle(a)].filter(Boolean).join("\n");
