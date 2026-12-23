@@ -1,0 +1,85 @@
+# Deploys the AviCore Crew web app to Firebase Hosting
+# (https://avicore-crew.web.app) whenever main changes, or on demand from the
+# Actions tab ("Run workflow") - so a Crew release no longer needs a PC with
+# Node, Firebase CLI, a Firebase login and .env.local (Capt. Weera moved to a
+# new computer, Dec 2026).
+#
+# Same steps as deploy-web.ps1: test, build:web, then firebase deploy - but
+# only the Crew site (hosting:avicore-crew), so Admin is left to
+# deploy-admin.yml. Uses the same repository secrets as deploy-admin.yml:
+#   FIREBASE_SERVICE_ACCOUNT, VITE_SUPABASE_ANON_KEY, VITE_COMPANY_SLUG
+#   (optional) VITE_SUPABASE_URL
+
+name: Deploy Crew (Firebase)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-crew
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check secrets
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ANON: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SLUG: ${{ secrets.VITE_COMPANY_SLUG }}
+        run: |
+          missing=""
+          [ -n "$SA" ]   || missing="$missing FIREBASE_SERVICE_ACCOUNT"
+          [ -n "$ANON" ] || missing="$missing VITE_SUPABASE_ANON_KEY"
+          [ -n "$SLUG" ] || missing="$missing VITE_COMPANY_SLUG"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (Settings -> Secrets and variables -> Actions). Add them, then re-run this workflow."
+            exit 1
+          fi
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npx vitest run
+
+      - name: Build crew
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://avicore.pro/sbc' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_COMPANY_SLUG: ${{ secrets.VITE_COMPANY_SLUG }}
+        run: |
+          npm run build:web
+          test -f dist-web/index.html
+          cat dist-web/version.json 2>/dev/null || true
+
+      - name: Deploy to Firebase Hosting (avicore-crew)
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          key="$RUNNER_TEMP/firebase-sa.json"
+          printf '%s' "$SA" > "$key"
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          npx --yes firebase-tools@latest deploy --only hosting:avicore-crew --project uoa-ftl-monitor --non-interactive
+          rm -f "$key"
+
+      - name: Check live version
+        run: |
+          want=$(node -p "require('./package.json').version")
+          sleep 10
+          live=$(curl -s "https://avicore-crew.web.app/version.json?t=$(date +%s)")
+          echo "package.json: $want   live: $live"
+          echo "$live" | grep -q "\"$want\"" || echo "::warning::Live version.json does not show $want yet"
