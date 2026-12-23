@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  thaiDate, recencyWindow, recentOnType, letterFigures, letterValues, fillTemplateXml, letterProblems, experienceTypes
+  thaiDate, recencyWindow, recentOnType, letterFigures, letterValues, fillTemplateXml, letterProblems, experienceTypes,
+  lastFlights, expiryText
 } from "./flightExperienceLetter.js";
 
 const record = {
@@ -78,7 +79,51 @@ describe("flight experience letter", () => {
   });
 
   it("flags what is missing", () => {
-    expect(letterProblems({ certifier: { name: "", position: "x" }, pilot: { name: "A" }, licence: "L", figures: { typeFound: true } }))
+    expect(letterProblems({ certifier: { name: "", position: "x", department: "ฝ่ายปฏิบัติการบิน" }, pilot: { name: "A" }, licence: "L", figures: { typeFound: true } }))
       .toEqual(["ใส่ชื่อผู้รับรอง"]);
+  });
+
+  it("lists the last 10 flights on the type, one row per flight, newest first", () => {
+    const legs = (route, role, day, type = "AW139") => ({ route, role, dayHours: day, nightHours: "0:00", aircraftType: type });
+    const entries = [
+      { dutyType: "flight", date: "2026-12-20", totalFlightTime: "3:00", legs: [legs("VTSH-CPOC-VTSH", "PIC", "1:30"), legs("VTSH-BQP-VTSH", "SIC", "1:30")] },
+      { dutyType: "flight", date: "2026-12-21", totalFlightTime: "2:00", legs: [legs("VTSH-VTSH", "PIC", "2:00", "R44")] },
+      { dutyType: "flight", date: "2026-12-24", totalFlightTime: "9:00", route: "LATER" },        // after as-of
+      flight("2026-12-01", "2:10"),                                                               // no legs: whole entry
+      ...Array.from({ length: 12 }, (_, i) => flight(`2026-11-${String(i + 1).padStart(2, "0")}`, "1:00"))
+    ];
+    const rows = lastFlights(entries, "AW139", "2026-12-23");
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toMatchObject({ date: "2026-12-20", route: "VTSH-BQP-VTSH", role: "SIC", hours: "1:30", type: "AW139" });
+    expect(rows[1]).toMatchObject({ date: "2026-12-20", route: "VTSH-CPOC-VTSH", role: "PIC" });
+    expect(rows[2]).toMatchObject({ date: "2026-12-01", route: "SGZ-PLA-SGZ", role: "PIC", hours: "2:10" });
+    expect(rows.some((r) => r.type === "R44" || r.route === "LATER")).toBe(false);
+  });
+
+  it("fills the LPC form fields: date parts, licence, language, and the 10-row table", () => {
+    const v = letterValues({
+      letterDate: "2026-12-23", certifier: { title: "นาย", name: "ยงยุทธ์", position: "หัวหน้านักบิน", department: "ฝ่ายปฏิบัติการบิน" },
+      pilot: { title: "", name: "Weera" }, licence: "TH.FCL.0001873", aircraftType: "AW139", figures: { typeTotal: "4,100:00" },
+      licenceType: "ATPL(H)", licenceExpiry: expiryText("2030-06-06"), elpLevel: "4", elpExpiry: expiryText("For life"),
+      flights: [{ date: "2026-12-20", role: "PIC", route: "VTSH-CPOC-VTSH", hours: "1:30", type: "AW139" }]
+    });
+    expect([v.DAY, v.MONTH, v.YEAR_BE]).toEqual(["23", "ธันวาคม", "2569"]);
+    expect(v.LICENCE_EXPIRY).toBe("6 มิถุนายน 2573");
+    expect(v.ELP_EXPIRY).toBe("For life");
+    expect(v.COMPANY).toBe("ยูไนเต็ด ออฟชอร์ เอวิเอชั่น จำกัด");
+    expect([v.F1_ROLE, v.F1_ROUTE, v.F1_HOURS, v.F1_DATE, v.F1_TYPE]).toEqual(["PIC", "VTSH-CPOC-VTSH", "1:30", "20/12/2569", "AW139"]);
+    expect(v.F10_ROUTE).toBe("");
+  });
+
+  it("the Word template has no token the letter does not fill", async () => {
+    const fs = await import("node:fs");
+    const JSZip = (await import("jszip")).default;
+    const zip = await JSZip.loadAsync(fs.readFileSync(new URL("../modules/statistics/templates/aoc-flight-experience-letter.docx", import.meta.url)));
+    const xml = await zip.file("word/document.xml").async("string");
+    const v = letterValues({ letterDate: "2026-12-23", certifier: {}, pilot: {}, flights: [] });
+    const filled = fillTemplateXml(xml, v);
+    expect(filled.match(/\{\{[A-Z0-9_]+\}\}/g)).toBeNull();
+    expect(xml).toContain("Licence Proficiency Check");
+    expect(Object.keys(zip.files)).toEqual(expect.arrayContaining(["word/header1.xml", "word/footer1.xml"]));
   });
 });
