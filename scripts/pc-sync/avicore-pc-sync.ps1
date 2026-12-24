@@ -95,8 +95,12 @@ try {
   if (Test-Path $cfgAw139) {
     try {
       $aw = Get-Content $cfgAw139 -Raw -Encoding UTF8 | ConvertFrom-Json
-      $p = $aw.paths.aw139
-      if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { $wanted += [pscustomobject]@{ key = "aw139"; file = (Get-Item -LiteralPath $p) } } elseif ($p) { Write-Log "AW139 master workbook not found: $p" }
+      # Every path published there (master workbook, daily flight schedule, ...)
+      # goes to files/aw139 on the VPS.
+      foreach ($prop in @($aw.paths.PSObject.Properties)) {
+        $p = [string]$prop.Value
+        if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { $wanted += [pscustomobject]@{ key = "aw139"; file = (Get-Item -LiteralPath $p) } } elseif ($p) { Write-Log "AW139 file not found ($($prop.Name)): $p" }
+      }
     } catch { Write-Log "Bad .pc-config-aw139.json: $($_.Exception.Message)" }
   }
 
