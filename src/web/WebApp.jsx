@@ -108,6 +108,8 @@ export default function WebApp() {
     } catch { /* private mode - fall through to Home */ }
     return "home";
   });
+  // Day to open Daily Duty on, from the Home page; cleared by any tab press.
+  const [dutyDate, setDutyDate] = useState("");
   const [branding, setBranding] = useState(null);
   // Hours left on the 24-hour device pairing, for the Log Out tooltip.
   const [pairingHoursLeft, setPairingHoursLeft] = useState(null);
@@ -382,7 +384,7 @@ export default function WebApp() {
         </div>
         <nav className="web-tabbar" aria-label="Crew screens">
           {TABS.map((t) => (
-            <button key={t.key} type="button" className={tab === t.key ? "active" : ""} aria-current={tab === t.key ? "page" : undefined} onClick={() => setTab(t.key)}>
+            <button key={t.key} type="button" className={tab === t.key ? "active" : ""} aria-current={tab === t.key ? "page" : undefined} onClick={() => { setDutyDate(""); setTab(t.key); }}>
               <span className="web-tabbar-icon"><NavigationIcon name={t.icon} /></span>
               <span className="web-tabbar-label">{t.label}</span>
             </button>
@@ -415,7 +417,9 @@ export default function WebApp() {
       </header>
 
       <main className="web-content">
-        {Active && <Active />}
+        {tab === "home" ? <CrewDashboard onCheckDuty={(date) => { setDutyDate(date); setTab("duty"); }} />
+          : tab === "duty" ? <DutyEntry initialDate={dutyDate} />
+          : Active && <Active />}
       </main>
 
       {branding?.name && <div className="web-footer">{branding.name}</div>}

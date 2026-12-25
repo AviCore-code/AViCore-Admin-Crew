@@ -18,12 +18,12 @@ import "./polyfills.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { importerSignIn, importerSignOut, getImporterSession, withImporterClient } from "../../src/services/webDatabase.js";
+import { importerSignIn, importerSignOut, getImporterSession, withImporterClient, readPlannerSchedule } from "../../src/services/webDatabase.js";
 import { getSetting, saveSetting } from "../../src/services/desktopDatabase.js";
 import { markOnline } from "../../src/services/offlineQueue.js";
 import {
   CONFIG_KEY, STATUS_KEY, REQUEST_KEY, SOURCES, withConfigDefaults, isFdtFileName,
-  bangkokNow, dueSlots, importFdtFiles, importRosterFile, importTrainingFile, importStaffFile
+  bangkokNow, dueSlots, importFdtFiles, importRosterFile, importTrainingFile, importStaffFile, importPlannerSchedule
 } from "../../src/services/autoImportCore.js";
 
 const ROOT = process.env.AVI_IMPORT_ROOT || "/srv/avicore-import/files";
@@ -107,6 +107,32 @@ async function runSources(cfg, state, force, reason) {
   const entries = logs.length ? logs : (force ? [{ source: "Auto Import", ok: true, text: "Nothing to import - no files on the VPS yet" }] : []);
   state.log = [...entries.map((l) => ({ at, reason, ...l })), ...(state.log || [])].slice(0, LOG_MAX);
   return logs.length;
+}
+
+// Daily Flight Schedule: no file - copied every minute from what the AW139
+// Flight Planner imported, when that changed.
+async function runPlannerSchedule(state, force, reason) {
+  const add = (e) => {
+    state.log = [{ at: new Date().toISOString(), reason, source: "Daily Flight Schedule", file: "AW139 Flight Planner", ...e }, ...(state.log || [])].slice(0, LOG_MAX);
+    return 1;
+  };
+  try {
+    // Also once on every new day, so days past their week are deleted even
+    // when the planner has nothing new.
+    const today = bangkokNow().date;
+    const res = await readPlannerSchedule(force || state.plannerDay !== today ? null : state.plannerSeen);
+    state.plannerError = "";
+    if (!res) return 0;
+    const text = await importPlannerSchedule(res.store);
+    state.plannerSeen = res.updatedAt;
+    state.plannerDay = today;
+    return text ? add({ ok: true, text }) : 0;
+  } catch (err) {
+    const text = err.message || String(err);
+    if (text === state.plannerError) return 0;   // logged once, not every minute
+    state.plannerError = text;
+    return add({ ok: false, text });
+  }
 }
 
 // "Browse…" on the Auto Import page opens Windows Explorer on the office PC
@@ -247,6 +273,7 @@ async function tick({ forceOnce = false } = {}) {
         if (ran || force) state.lastRunAt = state.lastCheckAt;
         if (ran) log(`Imported ${ran} item(s) (${reason || "file changed"})`);
       }
+      if (force || cfg.enabled) ran += await runPlannerSchedule(state, force, reason || "schedule changed");
       if (ran || force || !state.lastStatusAt || Date.now() - state.lastStatusAt >= HEARTBEAT_MS) {
         await writeStatus(cfg, state, account);
       }

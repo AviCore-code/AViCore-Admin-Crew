@@ -14,6 +14,7 @@ import {
 } from "../utils/trainingDue.js";
 import { WEEKLY_SECTIONS, displayTime } from "../modules/pilotRoster/weeklyPlanSections.js";
 import { summariseYear, yearsWithRecords, decimalToHm } from "../utils/yearSummary.js";
+import { SCHEDULE_KEY, unsavedScheduleDays } from "../services/flightSchedule.js";
 import { isDemoPilotCode } from "../config/demoUsers.js";
 import { demoDutyEntries, demoTrainingRecord, demoWeeklyPlan, DEMO_PROFILE } from "./demoDashboardData.js";
 import "./CrewDashboard.css";
@@ -61,7 +62,7 @@ function greeting(now = new Date()) {
   return "Good evening";
 }
 
-export default function CrewDashboard() {
+export default function CrewDashboard({ onCheckDuty }) {
   const [me, setMe] = useState("");
   const [pilot, setPilot] = useState(null);
   const [entries, setEntries] = useState([]);
@@ -70,6 +71,9 @@ export default function CrewDashboard() {
   const [fatigueCriteria, setFatigueCriteria] = useState(null);
   const [training, setTraining] = useState(null);
   const [weekCells, setWeekCells] = useState([]);
+  // null = not loaded, or the duty list could not be read: then nothing may be
+  // called "not saved yet".
+  const [schedule, setSchedule] = useState(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
   // Compare against the previous year as a line overlay - "am I flying more
   // or less than last year" is the question a yearly chart invites, and it
@@ -112,10 +116,10 @@ export default function CrewDashboard() {
           return;
         }
 
-        const [pilots, savedLimits, duty, trainingRecord, plan, thresholds, disabled, savedCriteria] = await Promise.all([
+        const [pilots, savedLimits, duty, trainingRecord, plan, thresholds, disabled, savedCriteria, savedSchedule] = await Promise.all([
           listExperience().catch(() => []),
           getSetting("ftl_limits").catch(() => null),
-          code ? listDutyEntriesByPilot(code).catch(() => []) : [],
+          code ? listDutyEntriesByPilot(code).catch(() => null) : [],
           // The dashboard only shows this pilot's training status. Fetching
           // the whole fleet's record_json made the first screen wait for
           // records it never displays, especially on a phone connection.
@@ -127,7 +131,8 @@ export default function CrewDashboard() {
           // too because the pilot's own index and the Chief Pilot's view of it
           // must be the same number - if the criteria were customised and only
           // one screen knew, the two would silently disagree.
-          getSetting(FATIGUE_CRITERIA_KEY).catch(() => null)
+          getSetting(FATIGUE_CRITERIA_KEY).catch(() => null),
+          getSetting(SCHEDULE_KEY).catch(() => null)
         ]);
         if (!alive) return;
         setFatigueCriteria(savedCriteria || null);
@@ -135,6 +140,7 @@ export default function CrewDashboard() {
         setPilot((pilots || []).find((p) => String(p.code).toUpperCase() === code) || null);
         setLimits(withFtlDefaults(savedLimits));
         setEntries(duty || []);
+        setSchedule(duty ? savedSchedule : null);
         setWeekCells(plan || []);
         setTraining({
           record: trainingRecord?.record || {},
@@ -203,6 +209,8 @@ export default function CrewDashboard() {
       .sort((a, b) => a.result.daysRemaining - b.result.daysRemaining)
       .slice(0, 4);
   }, [training]);
+
+  const toCheck = useMemo(() => unsavedScheduleDays(schedule, me, entries, todayIso), [schedule, me, entries, todayIso]);
 
   // --- This week's lines ---------------------------------------------------
   const myWeek = useMemo(() => {
@@ -316,6 +324,22 @@ export default function CrewDashboard() {
       )}
 
       {error && <div className="cdash-error">Couldn't load everything: {error}</div>}
+
+      {toCheck.map((d) => (
+        <section key={d.date} className="cdash-sched" aria-label={`Flight schedule ${d.date}`}>
+          <div className="cdash-sched-head">
+            <b>{d.date === todayIso ? "Today" : `${WEEKDAY[parseIso(d.date).getDay()]} ${parseIso(d.date).getDate()}`} · from the Daily Flight Schedule</b>
+            <span>Not saved yet</span>
+          </div>
+          <div className="cdash-sched-times">Sch Dep <b>{d.flights[0].dep}</b> · Last Engine Stop <b>{d.flights.at(-1).arr || "—"}</b> (planned)</div>
+          <ul>
+            {d.flights.map((f, i) => (
+              <li key={i}><b>{f.registration}</b> RS {f.rs || "—"} / LS {f.ls || "—"}<span>{f.route}</span></li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => onCheckDuty?.(d.date)}>Check &amp; save</button>
+        </section>
+      ))}
 
       <div className="cdash-cards">
         <div className={`cdash-card status-${fdt.status}`}>

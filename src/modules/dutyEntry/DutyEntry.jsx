@@ -16,6 +16,9 @@ import DailyDutyMonitor from "./DailyDutyMonitor.jsx";
 import DutyCalculator from "./DutyCalculator.jsx";
 import { dailyMonitor } from "./dailyMonitor.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../../utils/aircraftType.js";
+import { SCHEDULE_KEY, pilotSchedule } from "../../services/flightSchedule.js";
+import { scheduleFlight, sameExceptDate } from "./scheduleDefaults.js";
+import { markPilotSaved } from "../../utils/pilotSaved.js";
 import "./DutyEntry.css";
 import { todayIso } from "../../utils/dateKeys.js";
 
@@ -114,11 +117,12 @@ function withCurrentOption(list, current) {
   return [current, ...list];
 }
 
-export default function DutyEntry() {
+// `initialDate`: the day to open on (the Crew Home "Check & save" button).
+export default function DutyEntry({ initialDate = "" } = {}) {
   const [pilots, setPilots] = useState([]);
   const [pilotCode, setPilotCode] = useState("");
   const [dutyType, setDutyType] = useState("flight");
-  const [flight, setFlight] = useState(blankFlight());
+  const [flight, setFlight] = useState(() => (initialDate ? { ...blankFlight(), date: initialDate } : blankFlight()));
   const [nonFlight, setNonFlight] = useState(blankNonFlight());
   const [entries, setEntries] = useState([]);
   const [msg, setMsg] = useState("");
@@ -130,6 +134,14 @@ export default function DutyEntry() {
   const [fleet, setFleet] = useState(DEFAULT_FLEET_CONFIG);
   const [limits, setLimits] = useState(DEFAULT_FTL_LIMITS);
   const [fullScreen, setFullScreen] = useState(false);
+  // UOA Daily Flight Schedule: starting values for a day not logged yet.
+  const [schedule, setSchedule] = useState(null);
+  const [entriesFor, setEntriesFor] = useState("");       // pilot whose saved entries are loaded
+  const [scheduleFill, setScheduleFill] = useState(null); // the form exactly as the schedule filled it
+  const [scheduleOff, setScheduleOff] = useState("");     // "pilot|date" cleared or saved by the pilot
+  const fromSchedule = editingId == null && !!scheduleFill && flight.date === scheduleFill.date;
+  // Still exactly as filled in: nobody has typed anything.
+  const scheduleUntouched = editingId == null && !!scheduleFill && sameExceptDate(flight, scheduleFill);
 
   useEffect(() => {
     Promise.all([listExperience(), getPreferredPilotCode()]).then(([list, preferred]) => {
@@ -163,9 +175,12 @@ export default function DutyEntry() {
   // buildDutyPeriods just ignores it until there's enough to compute a span.
   const isEditingFlight = editingId != null && dutyType === "flight";
   const isEditingNonFlight = editingId != null && dutyType === "non_flight";
+  // A schedule default the pilot has not touched is a plan, not duty: it must
+  // not change the figures while a Non-Flight Duty is being entered.
+  const planOnly = scheduleUntouched && dutyType !== "flight";
   const flightDraft = useMemo(() => (
-    { ...flight, dutyType: "flight", id: isEditingFlight ? editingId : "__draft_flight__" }
-  ), [flight, isEditingFlight, editingId]);
+    { ...(planOnly ? blankFlight() : flight), dutyType: "flight", id: isEditingFlight ? editingId : "__draft_flight__" }
+  ), [flight, planOnly, isEditingFlight, editingId]);
   const nonFlightDraft = useMemo(() => (
     { ...nonFlight, dutyType: "non_flight", id: isEditingNonFlight ? editingId : "__draft_nonflight__" }
   ), [nonFlight, isEditingNonFlight, editingId]);
@@ -346,6 +361,13 @@ export default function DutyEntry() {
     else setEntries([]);
   }, [pilotCode]);
 
+  // Re-read with the day, so a schedule changed since the page opened is used.
+  useEffect(() => {
+    let live = true;
+    getSetting(SCHEDULE_KEY).then((s) => { if (live) setSchedule(s || null); }).catch(() => {});
+    return () => { live = false; };
+  }, [pilotCode, flight.date]);
+
   // ---- Pairing & Copy (pairing.js / PairingPanel.jsx) ----
   // Rank by pilot code, for "Captain = PIC, the other = SIC".
   const positions = useMemo(() => new Map(pilots.map((p) => [upCode(p.code), p.position || ""])), [pilots]);
@@ -413,7 +435,8 @@ export default function DutyEntry() {
   // still being typed is kept as a draft on this device - not submitted - and
   // put back here when the same pilot signs in again.
   const draftRef = useRef(null);
-  draftRef.current = { pilotCode, dutyType, flight, nonFlight, editingId };
+  // An untouched schedule default is not something the pilot typed.
+  draftRef.current = { pilotCode, dutyType, flight: scheduleUntouched ? blankFlight() : flight, nonFlight, editingId };
   useEffect(() => registerBeforeLogout(() => {
     const d = draftRef.current;
     if (!d?.pilotCode || !hasUnsavedInput(d)) return;
@@ -432,9 +455,40 @@ export default function DutyEntry() {
     setMsg(`Restored the entry you were typing before the automatic sign-out (${isNaN(at) ? "" : at.toLocaleString()}). It is NOT saved yet — check it and press Save Entry.`);
   }, [pilotCode]);
 
+  const pilotRef = useRef(pilotCode);
+  pilotRef.current = pilotCode;
   async function refreshEntries() {
-    setEntries(await listDutyEntriesByPilot(pilotCode));
+    const list = await listDutyEntriesByPilot(pilotCode);
+    if (pilotRef.current !== pilotCode) return;   // another pilot was picked meanwhile
+    setEntries(list);
+    setEntriesFor(pilotCode);
   }
+
+  // Fill a day this pilot has not logged from the schedule. Only ever into an
+  // empty form, or over an earlier fill nobody has touched - never over typed
+  // values, a saved entry (theirs or the FDT file's) or an edit in progress.
+  const scheduleDayKey = `${pilotCode}|${flight.date}`;
+  const planned = useMemo(() => pilotSchedule(schedule, pilotCode, flight.date), [schedule, pilotCode, flight.date]);
+  const dayLogged = entries.some((e) => e.dutyType === "flight" && e.date === flight.date);
+  const canFill = !!pilotCode && entriesFor === pilotCode && !dayLogged && planned.length > 0;
+  function fillFromSchedule() {
+    const next = scheduleFlight(blankFlight(), planned, { me: pilotCode, date: flight.date, fleet, blankLeg });
+    setScheduleFill(next);
+    setFlight(next);
+  }
+  useEffect(() => {
+    if (editingId != null) return;
+    const empty = !hasUnsavedInput({ dutyType: "flight", flight, editingId: null });
+    if (!empty && !scheduleUntouched) return;
+    if (canFill && scheduleOff !== scheduleDayKey) {
+      const next = scheduleFlight(blankFlight(), planned, { me: pilotCode, date: flight.date, fleet, blankLeg });
+      if (JSON.stringify(next) !== JSON.stringify(flight)) { setScheduleFill(next); setFlight(next); }
+    } else if (scheduleUntouched) {
+      // Other date or pilot, or the day turned out to be logged already.
+      setScheduleFill(null);
+      setFlight({ ...blankFlight(), date: flight.date });
+    }
+  }, [canFill, planned, scheduleDayKey, scheduleOff, editingId, fleet, flight, scheduleUntouched]);
 
 
   // Flights/Day, top-level Aircraft Type/Registration, and the composed
@@ -573,7 +627,7 @@ export default function DutyEntry() {
     // (see offlineDutyOverlay.js) - display only, never stored.
     const { pending: _pending, pendingError: _pendingError, ...baseClean } = base;
     if (baseClean.legsSplit === "first-flight" && !needsHoursSplit({ ...baseClean, dutyType })) delete baseClean.legsSplit;
-    const withTotalDuty = { pilotCode, dutyType, ...baseClean, totalDuty: dutyType === "flight" ? actualFdtDisplay : actualNonFdtDisplay };
+    const withTotalDuty = markPilotSaved({ pilotCode, dutyType, ...baseClean, totalDuty: dutyType === "flight" ? actualFdtDisplay : actualNonFdtDisplay });
 
     try {
       const offlineNote = " — saved on this device, will send when back online";
@@ -592,8 +646,11 @@ export default function DutyEntry() {
       setPartnerData({});
       setCopyTo({});
       setCheckFor(null);
-      if (dutyType === "flight") setFlight(blankFlight());
-      else setNonFlight(blankNonFlight());
+      if (dutyType === "flight") {
+        setScheduleOff(`${pilotCode}|${flight.date}`);
+        setScheduleFill(null);
+        setFlight(blankFlight());
+      } else setNonFlight(blankNonFlight());
       await refreshEntries();
     } catch (err) {
       setMsg("Save failed: " + err.message);
@@ -651,8 +708,10 @@ export default function DutyEntry() {
 
   function handleCancelEdit() {
     playClick();
+    // Clear on a schedule default leaves the day empty to type by hand.
+    if (editingId == null && dutyType === "flight") setScheduleOff(scheduleDayKey);
     setEditingId(null);
-    if (dutyType === "flight") setFlight(blankFlight());
+    if (dutyType === "flight") { setScheduleFill(null); setFlight(editingId == null ? { ...blankFlight(), date: flight.date } : blankFlight()); }
     else setNonFlight(blankNonFlight());
     setMsg("");
   }
@@ -782,6 +841,8 @@ export default function DutyEntry() {
           pilotCode={pilotCode}
           fleet={fleet} pilots={pilots}
           actualFdtDisplay={actualFdtDisplay}
+          fromSchedule={fromSchedule}
+          onUseSchedule={editingId == null && canFill ? () => { playClick(); setScheduleOff(""); fillFromSchedule(); } : null}
         />
       ) : (
         <NonFlightForm nonFlight={nonFlight} setNonFlight={setNonFlight} actualNonFdtDisplay={actualNonFdtDisplay} />
@@ -968,7 +1029,7 @@ function FlightCountPicker({ value, onPick }) {
   );
 }
 
-function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlightCount, pilotCode, fleet, pilots, actualFdtDisplay }) {
+function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlightCount, pilotCode, fleet, pilots, actualFdtDisplay, fromSchedule, onUseSchedule }) {
   const legInput = (i, leg, c) => (
     <label key={c.f} className="duty-lh"><span>{c.sub}</span>
       <input aria-label={`Flight ${i + 1} ${c.aria}`} value={leg[c.f] ?? ""} inputMode={c.time ? "text" : "numeric"}
@@ -991,6 +1052,7 @@ function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlight
             <span id="duty-count-label">Flights / Day</span>
             <FlightCountPicker value={0} onPick={setFlightCount} />
             <p className="duty-count-hint">How many flights today? One row opens per flight.</p>
+            {onUseSchedule && <button type="button" className="duty-use-schedule" onClick={onUseSchedule}>Use Daily Flight Schedule</button>}
           </div>
         </div>
       </div>
@@ -999,6 +1061,11 @@ function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlight
 
   return (
     <div className="duty-form">
+      {fromSchedule && (
+        <div className="duty-schedule-note" role="note">
+          <b>From the Daily Flight Schedule — not saved yet.</b> Sch Dep and Last Engine Stop are the planned times. Change them to the actual times, enter the flight hours, then press Save Entry.
+        </div>
+      )}
       <div className="duty-form-grid">
         <Field label="Date"><DateField value={flight.date} onChange={(v) => set("date", v)} /></Field>
         <Field label="Sch Dep" className="narrow"><TimeField value={flight.schDep} onChange={(v) => set("schDep", v)} /></Field>

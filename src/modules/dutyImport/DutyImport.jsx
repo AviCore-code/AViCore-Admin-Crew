@@ -89,7 +89,7 @@ export default function DutyImport() {
         newNotices.push({
           filename: result.filename, code, flightCount, nonFlightCount,
           aircraftTypes,
-          replaced: dbResult?.removed > 0, removed: dbResult?.removed ?? 0,
+          kept: dbResult?.kept ?? 0, replaced: dbResult?.removed > 0, removed: dbResult?.removed ?? 0,
           from: dbResult?.from, to: dbResult?.to, limited: !!dbResult?.limited, written: dbResult?.count, ok: true
         });
       } catch (err) {
@@ -123,7 +123,7 @@ export default function DutyImport() {
       <div className="module-header">
         <div>
           <h1>Import FDT</h1>
-          <p>Upload each pilot's _FDT.xlsx file (DT sheet + Logbook sheet) — the data is added automatically to that pilot's Daily Duty. Choose below: <b>All</b> replaces ALL of that pilot's Daily Duty with the whole file (every entry already there — any date, from any file, or typed by hand — is removed first, then the file is copied exactly); <b>Only from … to …</b> replaces just that date range and leaves other dates untouched.</p>
+          <p>Upload each pilot's _FDT.xlsx file (DT sheet + Logbook sheet) — the data is added automatically to that pilot's Daily Duty. Choose below: <b>All</b> uses the whole file: everything imported before is replaced. <b>Days the pilot checked and saved in Daily Duty are kept</b> and not overwritten (a flight day saved without flight hours is taken from the file); <b>Only from … to …</b> replaces just that date range and leaves other dates untouched.</p>
         </div>
         <button onClick={() => setFullScreen((v) => !v)}>{fullScreen ? "Exit Full Screen" : "Full Screen"}</button>
       </div>
@@ -132,7 +132,7 @@ export default function DutyImport() {
         <span className="dutyimport-range-title">Import</span>
         <label>
           <input type="radio" name="fdt-range" checked={rangeMode === "all"} onChange={() => setRangeMode("all")} disabled={uploading} />
-          All — replace all of the pilot's Daily Duty with the whole file
+          All — the whole file (days saved by the pilot are kept)
         </label>
         <label>
           <input type="radio" name="fdt-range" checked={rangeMode === "custom"} onChange={() => setRangeMode("custom")} disabled={uploading} />
@@ -195,6 +195,7 @@ export default function DutyImport() {
                           {n.limited
                             ? ` · ${n.from} → ${n.to} only: removed ${n.removed ?? 0} old, wrote ${n.written ?? 0}`
                             : n.replaced ? ` · removed ${n.removed} old Daily Duty entries, file covers ${n.from} → ${n.to}` : ""}
+                          {n.kept ? ` · ${n.kept} day(s) saved by the pilot kept` : ""}
                         </>}
                   </span>
                 </>

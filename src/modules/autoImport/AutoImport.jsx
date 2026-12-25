@@ -221,7 +221,7 @@ export default function AutoImport({ loadSetting = getSetting, storeSetting = sa
                           <button type="button" className="autoimp-linkbtn" onClick={() => editPath("fdtFiles", [])}>use every file in the folder</button>
                         </div>
                       ) : (
-                        <div className="autoimp-note">Every *_FDT.xlsx in the folder. Browse: pick one file = the whole folder; pick several (Ctrl / Shift) = only those. Each pilot's Daily Duty is replaced by the whole file.</div>
+                        <div className="autoimp-note">Every *_FDT.xlsx in the folder. Browse: pick one file = the whole folder; pick several (Ctrl / Shift) = only those. Fills every day the pilot has not saved in Daily Duty; days the pilot saved are kept.</div>
                       )
                     )}
                     {src.key === "roster" && <div className="autoimp-note">From today to the end of the sheet; past days are not touched.</div>}
@@ -238,6 +238,7 @@ export default function AutoImport({ loadSetting = getSetting, storeSetting = sa
             })}
           </tbody>
         </table>
+        <p className="autoimp-note"><b>UOA Daily Flight Schedule:</b> no file needed here. It is copied from the AW139 Flight Planner within a minute of a change, and fills in Sch Dep, Last Engine Stop, Registration, RS / LS and Route as starting values in Daily Duty until the pilot saves.</p>
         <label className="autoimp-field">
           <span>Roster sheet name</span>
           <input value={cfg.rosterSheet || ""} placeholder="Blank = pick the roster sheet automatically" onChange={(e) => edit({ rosterSheet: e.target.value })} />

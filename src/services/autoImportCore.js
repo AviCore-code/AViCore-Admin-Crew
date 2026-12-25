@@ -18,6 +18,7 @@ import { parseAllFdtFiles } from "./fdtImport.js";
 import { readRosterWorkbookFile, parseRosterWorkbook, listRosterSheetNames, guessRosterSheet, rosterSheetsByYear } from "./rosterImport.js";
 import { parseTrainingExcelFile } from "./trainingImport.js";
 import { parseStaffTrainingExcelFile } from "../modules/staffTraining/excelImport.js";
+import { SCHEDULE_KEY, mergePlannerDays } from "./flightSchedule.js";
 import { staffTrainingRepository } from "../modules/staffTraining/repository.js";
 import { replaceDutyEntriesFromFile, replaceRosterRange, importTrainingMany, getSetting, saveSetting } from "./desktopDatabase.js";
 
@@ -97,7 +98,7 @@ export async function importFdtFiles(files) {
     if (r.error) { logs.push({ source: "FDT", file: r.filename, ok: false, text: r.error }); continue; }
     try {
       const res = await replaceDutyEntriesFromFile(r.code, r.entries, null);
-      logs.push({ source: "FDT", file: r.filename, ok: true, text: `${r.code}: ${r.entries.length} entries written, ${res?.removed ?? 0} old removed (All)` });
+      logs.push({ source: "FDT", file: r.filename, ok: true, text: `${r.code}: ${r.entries.length} entries written, ${res?.removed ?? 0} old removed${res?.kept ? `, ${res.kept} day(s) saved by the pilot kept` : ""}` });
       done.push(r.filename);
     } catch (err) {
       logs.push({ source: "FDT", file: r.filename, ok: false, text: err.message || String(err) });
@@ -151,4 +152,17 @@ export async function importStaffFile(file) {
   const parsed = await parseStaffTrainingExcelFile(file);
   const res = await staffTrainingRepository.importData(parsed);
   return `${res.addedPeople} personnel, ${res.addedRecords} records (${parsed.recognised.join(", ")})`;
+}
+
+// Daily Flight Schedule, from the AW139 Flight Planner's data: starting values
+// for Daily Duty (flightSchedule.js), never duty entries. Returns the log text,
+// or null when nothing changed.
+export async function importPlannerSchedule(plannerStore) {
+  const { store, changed, removed } = mergePlannerDays(await getSetting(SCHEDULE_KEY), plannerStore, bangkokNow().date, new Date().toISOString());
+  if (!changed.length && !removed) return null;
+  await saveSetting(SCHEDULE_KEY, store);
+  return [
+    changed.length ? `${changed.map((d) => `${d.date}: ${d.flights.length} flight(s)`).join(", ")} - defaults for Daily Duty` : "",
+    removed ? `${removed} day(s) older than a week deleted` : ""
+  ].filter(Boolean).join("; ");
 }

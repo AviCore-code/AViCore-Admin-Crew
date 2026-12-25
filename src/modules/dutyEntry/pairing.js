@@ -97,7 +97,7 @@ export function partnerLeg(leg, theirRole) {
 
 // The partner's whole entry for the day, built from mine.
 export function buildPartnerEntry(entry, me, partner, legIndexes, theirRole, nowIso = new Date().toISOString()) {
-  const { id: _id, pending: _p, pendingError: _pe, pairCopy: _pc, pairEdit: _ped, ...rest } = entry || {};
+  const { id: _id, pending: _p, pendingError: _pe, pairCopy: _pc, pairEdit: _ped, pilotSavedAt: _saved, ...rest } = entry || {};
   const legs = (legIndexes || []).map((i) => partnerLeg(entry.legs[i], theirRole));
   return {
     ...rest,
