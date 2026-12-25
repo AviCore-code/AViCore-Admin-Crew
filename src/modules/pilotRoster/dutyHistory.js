@@ -13,7 +13,7 @@
 // allow once older flights have dropped out of each window.
 
 import { computeStats, entryFlightHours, classify } from "../../utils/statusCompute.js";
-import { buildDutyPeriods, periodDutyCreditHours, checkRecoveryRest168 } from "../../utils/dutyPeriods.js";
+import { buildDutyPeriods, periodDutyCreditHours, checkRecoveryRest168, entrySpanProblem } from "../../utils/dutyPeriods.js";
 import { isoAddDays, rollingSum } from "./weeklyPlanHeadroom.js";
 import { CODE_LEGEND_MAP } from "./rosterCodes.js";
 
@@ -58,8 +58,14 @@ export function nonFlightShort(type) {
 export function pilotHistory(entries, limits, { todayIso, asOf = new Date(), aheadDays = 7, rosterDays = null }) {
   const flightByDate = new Map();
   const nonFlightTypes = new Map();     // iso -> Set of non-flight types
+  const badByDate = new Map();          // iso -> impossible-span entries (data errors)
   for (const e of entries || []) {
     if (!e?.date) continue;
+    const bad = entrySpanProblem(e);
+    if (bad) {
+      if (!badByDate.has(e.date)) badByDate.set(e.date, []);
+      badByDate.get(e.date).push(bad);
+    }
     if (e.dutyType === "flight") {
       flightByDate.set(e.date, (flightByDate.get(e.date) || 0) + entryFlightHours(e));
     } else if (e.dutyType === "non_flight") {
@@ -82,7 +88,12 @@ export function pilotHistory(entries, limits, { todayIso, asOf = new Date(), ahe
       ft, dt,
       flew: ft > 0 || flightByDate.has(iso),
       nonFlight: types.map(nonFlightShort),
-      nonFlightFull: types
+      nonFlightFull: types,
+      // Entries left out of the duty sums because their span is impossible.
+      dataErrors: (badByDate.get(iso) || []).map(({ hours, entry: e }) => ({
+        hours,
+        text: `${e.dutyType === "flight" ? "Flight" : (e.nonFlightType || "Duty")} ${e.date} ${e.start || e.schDep || ""} → ${e.endDate || e.date} ${e.end || e.stop || ""}`
+      }))
     };
   };
 
