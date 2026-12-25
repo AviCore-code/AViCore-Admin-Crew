@@ -158,8 +158,11 @@ export async function importStaffFile(file) {
 // for Daily Duty (flightSchedule.js), never duty entries. Returns the log text,
 // or null when nothing changed.
 export async function importPlannerSchedule(plannerStore) {
-  const { store, changed } = mergePlannerDays(await getSetting(SCHEDULE_KEY), plannerStore, new Date().toISOString());
-  if (!changed.length) return null;
+  const { store, changed, removed } = mergePlannerDays(await getSetting(SCHEDULE_KEY), plannerStore, bangkokNow().date, new Date().toISOString());
+  if (!changed.length && !removed) return null;
   await saveSetting(SCHEDULE_KEY, store);
-  return `${changed.map((d) => `${d.date}: ${d.flights.length} flight(s)`).join(", ")} - defaults for Daily Duty`;
+  return [
+    changed.length ? `${changed.map((d) => `${d.date}: ${d.flights.length} flight(s)`).join(", ")} - defaults for Daily Duty` : "",
+    removed ? `${removed} day(s) older than a week deleted` : ""
+  ].filter(Boolean).join("; ");
 }

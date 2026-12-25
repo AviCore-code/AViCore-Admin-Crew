@@ -117,11 +117,15 @@ async function runPlannerSchedule(state, force, reason) {
     return 1;
   };
   try {
-    const res = await readPlannerSchedule(force ? null : state.plannerSeen);
+    // Also once on every new day, so days past their week are deleted even
+    // when the planner has nothing new.
+    const today = bangkokNow().date;
+    const res = await readPlannerSchedule(force || state.plannerDay !== today ? null : state.plannerSeen);
     state.plannerError = "";
     if (!res) return 0;
     const text = await importPlannerSchedule(res.store);
     state.plannerSeen = res.updatedAt;
+    state.plannerDay = today;
     return text ? add({ ok: true, text }) : 0;
   } catch (err) {
     const text = err.message || String(err);

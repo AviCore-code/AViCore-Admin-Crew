@@ -12,7 +12,7 @@
 // does not read the workbook.
 
 export const SCHEDULE_KEY = "daily_flight_schedule";
-export const SCHEDULE_KEEP_DAYS = 31;
+export const SCHEDULE_KEEP_DAYS = 7;   // today and the 6 days before; older days are deleted
 
 const pad = (n) => String(n).padStart(2, "0");
 const up = (v) => String(v ?? "").trim().toUpperCase();
@@ -43,25 +43,30 @@ export function daysFromPlanner(store) {
   })).filter((d) => d.flights.length);
 }
 
-// Add the planner's days to ours; `changed` = the days that are new or different.
-export function mergePlannerDays(saved, plannerStore, importedAt) {
-  let store = { days: saved?.days || [] };
-  const changed = [];
-  for (const day of daysFromPlanner(plannerStore)) {
-    const mine = store.days.find((d) => d.date === day.date);
-    if (mine && JSON.stringify(mine.flights) === JSON.stringify(day.flights)) continue;
-    store = mergeScheduleDay(store, day, importedAt);
-    changed.push(day);
-  }
-  return { store, changed };
+// First date still kept, for a given today (YYYY-MM-DD).
+export function keepFrom(today) {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (SCHEDULE_KEEP_DAYS - 1));
+  return d.toISOString().slice(0, 10);
 }
 
-// One schedule per date, newest first; a re-sent day replaces that day.
-export function mergeScheduleDay(saved, day, importedAt) {
-  const days = [{ ...day, importedAt }, ...(saved?.days || []).filter((d) => d.date !== day.date)]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, SCHEDULE_KEEP_DAYS);
-  return { days };
+// Add the planner's days to ours and delete the days past their week.
+// `changed` = days new or different, `removed` = how many were deleted.
+export function mergePlannerDays(saved, plannerStore, today, importedAt) {
+  const from = keepFrom(today);
+  const old = saved?.days || [];
+  let days = old.filter((d) => d.date >= from);
+  const removed = old.length - days.length;
+  const changed = [];
+  for (const day of daysFromPlanner(plannerStore)) {
+    if (day.date < from) continue;
+    const mine = days.find((d) => d.date === day.date);
+    if (mine && JSON.stringify(mine.flights) === JSON.stringify(day.flights)) continue;
+    days = [{ ...day, importedAt }, ...days.filter((d) => d.date !== day.date)];
+    changed.push(day);
+  }
+  days.sort((a, b) => b.date.localeCompare(a.date));
+  return { store: { days }, changed, removed };
 }
 
 // The pilot's flights in that day's schedule, first departure first.
