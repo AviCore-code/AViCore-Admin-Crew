@@ -16,7 +16,7 @@ import DailyDutyMonitor from "./DailyDutyMonitor.jsx";
 import DutyCalculator from "./DutyCalculator.jsx";
 import { dailyMonitor } from "./dailyMonitor.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../../utils/aircraftType.js";
-import { SCHEDULE_KEY, pilotSchedule } from "../../services/flightSchedule.js";
+import { SCHEDULE_KEY, pilotSchedule, unsavedScheduleDays } from "../../services/flightSchedule.js";
 import { scheduleFlight, sameExceptDate } from "./scheduleDefaults.js";
 import { markPilotSaved } from "../../utils/pilotSaved.js";
 import "./DutyEntry.css";
@@ -471,6 +471,9 @@ export default function DutyEntry({ initialDate = "" } = {}) {
   const planned = useMemo(() => pilotSchedule(schedule, pilotCode, flight.date), [schedule, pilotCode, flight.date]);
   const dayLogged = entries.some((e) => e.dutyType === "flight" && e.date === flight.date);
   const canFill = !!pilotCode && entriesFor === pilotCode && !dayLogged && planned.length > 0;
+  // Other days of this pilot on the schedule, offered while this day is empty.
+  const otherDays = useMemo(() => (entriesFor === pilotCode ? unsavedScheduleDays(schedule, pilotCode, entries, today()).filter((d) => d.date !== flight.date) : []),
+    [schedule, pilotCode, entries, entriesFor, flight.date]);
   function fillFromSchedule() {
     const next = scheduleFlight(blankFlight(), planned, { me: pilotCode, date: flight.date, fleet, blankLeg });
     setScheduleFill(next);
@@ -842,6 +845,7 @@ export default function DutyEntry({ initialDate = "" } = {}) {
           fleet={fleet} pilots={pilots}
           actualFdtDisplay={actualFdtDisplay}
           fromSchedule={fromSchedule}
+          otherDays={editingId == null ? otherDays : []}
           onUseSchedule={editingId == null && canFill ? () => { playClick(); setScheduleOff(""); fillFromSchedule(); } : null}
         />
       ) : (
@@ -1029,7 +1033,7 @@ function FlightCountPicker({ value, onPick }) {
   );
 }
 
-function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlightCount, pilotCode, fleet, pilots, actualFdtDisplay, fromSchedule, onUseSchedule }) {
+function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlightCount, pilotCode, fleet, pilots, actualFdtDisplay, fromSchedule, otherDays = [], onUseSchedule }) {
   const legInput = (i, leg, c) => (
     <label key={c.f} className="duty-lh"><span>{c.sub}</span>
       <input aria-label={`Flight ${i + 1} ${c.aria}`} value={leg[c.f] ?? ""} inputMode={c.time ? "text" : "numeric"}
@@ -1053,6 +1057,16 @@ function FlightForm({ flight, setFlight, updateLeg, addLeg, removeLeg, setFlight
             <FlightCountPicker value={0} onPick={setFlightCount} />
             <p className="duty-count-hint">How many flights today? One row opens per flight.</p>
             {onUseSchedule && <button type="button" className="duty-use-schedule" onClick={onUseSchedule}>Use Daily Flight Schedule</button>}
+            {otherDays.length > 0 && (
+              <div className="duty-other-days">
+                <span>On the Daily Flight Schedule:</span>
+                {otherDays.map((d) => (
+                  <button key={d.date} type="button" className="duty-use-schedule" onClick={() => set("date", d.date)}>
+                    {isoToDisplay(d.date)} · {d.flights.length} flight{d.flights.length === 1 ? "" : "s"}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

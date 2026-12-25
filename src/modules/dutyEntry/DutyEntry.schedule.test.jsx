@@ -112,4 +112,12 @@ describe("Daily Duty - defaults from the Daily Flight Schedule", () => {
     expect(saved.pilotSavedAt).toBeTruthy();
     expect([saved.sourceFile, saved.source]).toEqual([undefined, undefined]);
   });
+  it("nothing today but flying tomorrow: offers that day and fills it", async () => {
+    const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1);
+    state.schedule.days[0].date = d.toISOString().slice(0, 10);
+    render(<DutyEntry />);
+    fireEvent.click(await screen.findByText(/· 2 flights$/));
+    await waitFor(() => expect(val("Flight 1 registration")).toBe("HS-UOL"));
+    expect(note()).toBeTruthy();
+  });
 });

@@ -50,6 +50,11 @@ export function keepFrom(today) {
   return d.toISOString().slice(0, 10);
 }
 
+// Field by field: the database (jsonb) returns the keys in its own order, so
+// comparing the JSON text called every day "changed" each time.
+const FIELDS = ["no", "registration", "route", "dep", "arr", "rs", "ls"];
+const sameFlights = (a, b) => a.length === b.length && a.every((f, i) => FIELDS.every((k) => f[k] === b[i][k]));
+
 // Add the planner's days to ours and delete the days past their week.
 // `changed` = days new or different, `removed` = how many were deleted.
 export function mergePlannerDays(saved, plannerStore, today, importedAt) {
@@ -61,7 +66,7 @@ export function mergePlannerDays(saved, plannerStore, today, importedAt) {
   for (const day of daysFromPlanner(plannerStore)) {
     if (day.date < from) continue;
     const mine = days.find((d) => d.date === day.date);
-    if (mine && JSON.stringify(mine.flights) === JSON.stringify(day.flights)) continue;
+    if (mine && sameFlights(mine.flights, day.flights)) continue;
     days = [{ ...day, importedAt }, ...days.filter((d) => d.date !== day.date)];
     changed.push(day);
   }
@@ -69,15 +74,16 @@ export function mergePlannerDays(saved, plannerStore, today, importedAt) {
   return { store: { days }, changed, removed };
 }
 
-// Days up to today with this pilot on the schedule and no flight logged yet:
-// [{ date, flights }], newest first.
+// Days with this pilot on the schedule and no flight logged yet: today, then
+// the coming days, then the past ones (newest first). [{ date, flights }]
 export function unsavedScheduleDays(store, pilotCode, entries, today) {
   const logged = new Set((entries || []).filter((e) => e.dutyType === "flight").map((e) => e.date));
-  return (store?.days || [])
-    .filter((d) => d.date <= today && d.date >= keepFrom(today) && !logged.has(d.date))
+  const days = (store?.days || [])
+    .filter((d) => d.date >= keepFrom(today) && !logged.has(d.date))
     .map((d) => ({ date: d.date, flights: pilotSchedule(store, pilotCode, d.date) }))
     .filter((d) => d.flights.length)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return [...days.filter((d) => d.date >= today), ...days.filter((d) => d.date < today).reverse()];
 }
 
 // The pilot's flights in that day's schedule, first departure first.
