@@ -6,67 +6,54 @@
 // Duty from the schedule - planned times must never count as flown duty in
 // FDT / Fatigue. A day the pilot never saves is filled by their FDT file.
 //
-// The workbook ("UOA Daily Flight schedule.xlsm", sheet SCHD, one day per
-// file) is already sent to the VPS by the office PC. Layout: E7 = date;
-// flights from row 10: B No. · C Reg · D STD · E Route · J ETA ·
-// K Captain code · M Co-pilot code · S EFT.
+// Source: the AW139 Flight Planner, which imports the schedule workbook itself
+// and keeps the last 7 days in the same database (aw139_planner_master
+// "flight-schedule"). The VPS Auto Import service copies it from there; AviCore
+// does not read the workbook.
 
 export const SCHEDULE_KEY = "daily_flight_schedule";
 export const SCHEDULE_KEEP_DAYS = 31;
-export const isScheduleFileName = (name) => /flight\s*schedule.*\.xls[xm]?$/i.test(String(name || "")) && !String(name).startsWith("~$");
 
 const pad = (n) => String(n).padStart(2, "0");
 const up = (v) => String(v ?? "").trim().toUpperCase();
 const hhmm = (min) => `${pad(Math.floor((((min % 1440) + 1440) % 1440) / 60))}:${pad((((min % 1440) + 1440) % 1440) % 60)}`;
 
-// Excel time (day fraction) or "6:30" -> minutes after midnight, or null.
+// "6:30" -> minutes after midnight, or null.
 function minutesOf(v) {
-  if (typeof v === "number" && Number.isFinite(v)) return Math.round((v - Math.floor(v)) * 1440) % 1440;
   const m = /^\s*(\d{1,2})[:.](\d{2})/.exec(String(v ?? ""));
   return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
-}
-
-function dateOf(v) {
-  if (typeof v !== "number" || v < 30000) return null;
-  const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
 // "VTSH - PLLQ2// - RT11 - VTSH" -> "VTSH-PLLQ2//-RT11-VTSH" (as typed in Daily Duty).
 export const dutyRoute = (route) => String(route || "").trim().replace(/\s+[-–]\s+/g, "-").replace(/\s+/g, " ").toUpperCase();
 
-// Pilot codes only - names are not copied, every signed-in pilot can read this.
-export function parseScheduleSheet(ws) {
-  const cell = (a) => ws?.[a]?.v;
-  const date = dateOf(cell("E7"));
-  if (!date) throw new Error("No date in SCHD!E7");
-  const flights = [];
-  for (let r = 10; r <= 40; r++) {
-    const registration = up(cell(`C${r}`));
-    const route = String(cell(`E${r}`) ?? "").trim();
-    if (!/^HS-/.test(registration) || !route) {
-      if (/MAINTENANCE|REMARK|DUTY/i.test(route) || /REMARK|DUTY/i.test(String(cell(`B${r}`) ?? ""))) break;
-      continue;
-    }
-    const dep = minutesOf(cell(`D${r}`));
-    if (dep === null) continue;
-    const eft = cell(`S${r}`);
-    const arr = minutesOf(cell(`J${r}`)) ?? (typeof eft === "number" && eft > 0 && eft < 1 ? dep + Math.round(eft * 1440) : null);
-    flights.push({
-      no: String(cell(`B${r}`) ?? "").trim(), registration, route: dutyRoute(route),
-      dep: hhmm(dep), arr: arr === null ? "" : hhmm(arr),
-      rs: up(cell(`K${r}`)), ls: up(cell(`M${r}`))
-    });
-  }
-  return { date, flights };
+// Flight Planner store -> our days. Pilot codes only - names are not copied,
+// every signed-in pilot can read this.
+export function daysFromPlanner(store) {
+  return (store?.days || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d?.date)).map((d) => ({
+    date: d.date,
+    flights: (d.flights || []).filter((f) => /^HS-/i.test(f.reg) && minutesOf(f.std) !== null).map((f) => {
+      const arr = minutesOf(f.eta);
+      return {
+        no: String(f.no || "").trim(), registration: up(f.reg), route: dutyRoute(f.route),
+        dep: hhmm(minutesOf(f.std)), arr: arr === null ? "" : hhmm(arr),
+        rs: up(f.captain?.code), ls: up(f.coPilot?.code)
+      };
+    })
+  })).filter((d) => d.flights.length);
 }
 
-export async function parseScheduleFile(file) {
-  const m = await import("xlsx");
-  const XLSX = m.default ?? m;
-  const wb = XLSX.read(await file.arrayBuffer(), { type: "array", sheets: ["SCHD"] });
-  if (!wb.Sheets.SCHD) throw new Error(`Sheet "SCHD" not found in ${file.name}`);
-  return parseScheduleSheet(wb.Sheets.SCHD);
+// Add the planner's days to ours; `changed` = the days that are new or different.
+export function mergePlannerDays(saved, plannerStore, importedAt) {
+  let store = { days: saved?.days || [] };
+  const changed = [];
+  for (const day of daysFromPlanner(plannerStore)) {
+    const mine = store.days.find((d) => d.date === day.date);
+    if (mine && JSON.stringify(mine.flights) === JSON.stringify(day.flights)) continue;
+    store = mergeScheduleDay(store, day, importedAt);
+    changed.push(day);
+  }
+  return { store, changed };
 }
 
 // One schedule per date, newest first; a re-sent day replaces that day.

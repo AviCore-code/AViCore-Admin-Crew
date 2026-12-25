@@ -551,6 +551,23 @@ async function rawGetSetting(key) {
   return data ? data.value_json : null;
 }
 
+// The Daily Flight Schedule as the AW139 Flight Planner imported it (same
+// database). Read only. null = nothing new since `since` (its updated_at).
+// Used by the VPS Auto Import service.
+export async function readPlannerSchedule(since) {
+  const sb = requireSupabase();
+  const read = async (columns) => {
+    const { data, error } = await sb.from("aw139_planner_master").select(columns).eq("key", "flight-schedule").maybeSingle();
+    if (error) throw new Error("AW139 Flight Planner schedule: " + error.message);
+    // Row-level security hides rows without an error, so say so.
+    if (!data) throw new Error("AW139 Flight Planner schedule: no data (not imported there yet, or this account may not read it)");
+    return data;
+  };
+  if ((await read("updated_at")).updated_at === since) return null;
+  const row = await read("value, updated_at");
+  return { updatedAt: row.updated_at, store: row.value };
+}
+
 // ---- Admin writes (authenticated only; RLS enforces it server-side) ------
 // All mirror the exact table shapes mobileSync.js pushes to, so a record
 // written here is identical to one the PC/Android sync would produce.
