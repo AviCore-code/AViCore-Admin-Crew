@@ -1,4 +1,5 @@
 import useAppearanceTheme from "./useAppearanceTheme.js";
+import SiteLinks from "./SiteLinks.jsx";
 import ocean from "./crew-backgrounds/ocean.webp";
 import sunset from "./crew-backgrounds/sunset.webp";
 import night from "./crew-backgrounds/night.webp";
@@ -32,6 +33,7 @@ export default function CrewLoginShell({ children }) {
           </div>
         </fieldset>
         {children}
+        <SiteLinks app="crew" />
       </div>
     </div>
   );

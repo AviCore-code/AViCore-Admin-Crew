@@ -1,4 +1,5 @@
 import useAppearanceTheme from "./useAppearanceTheme.js";
+import SiteLinks from "./SiteLinks.jsx";
 import ocean from "./admin-backgrounds/ocean.webp";
 import sunset from "./admin-backgrounds/sunset.webp";
 import night from "./admin-backgrounds/night.webp";
@@ -32,6 +33,7 @@ export default function AdminLoginShell({ children }) {
           </div>
         </fieldset>
         {children}
+        <SiteLinks app="admin" />
       </div>
     </div>
   );

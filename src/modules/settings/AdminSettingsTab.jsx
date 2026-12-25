@@ -12,6 +12,7 @@ import AdminUsersPanel from "./AdminUsersPanel.jsx";
 import AdminTabLockPanel from "./AdminTabLockPanel.jsx";
 import "./Settings.css";
 import { useStatusStyleChoice, saveCompanyStatusStyle } from "../../utils/statusDisplayStyle.js";
+import { SiteLinkList } from "../../web/SiteLinks.jsx";
 
 // Injected by Vite from package.json's version (see vite.config.js). Guarded
 // so this file still renders if the define is ever missing.
@@ -894,7 +895,8 @@ export default function AdminSettingsTab() {
           <div><span>Modules</span><b>Dashboard · FDT · Training · Settings · Daily Duty · Crew Access · Utility</b></div>
           <div><span>Data source</span><b>Central database (shared with Crew &amp; the PC app)</b></div>
           <div><span>Access</span><b>Authorized admin accounts only (email &amp; password)</b></div>
-          <div><span>Companion app</span><b>AviCore Crew — avicore-crew.web.app</b></div>
+          <div><span>Admin web</span><b><SiteLinkList app="admin" /></b></div>
+          <div><span>Crew web (companion app)</span><b><SiteLinkList app="crew" /></b></div>
           <div><span>Regulation basis</span><b>OPS-CM-01 · CAAT Flight &amp; Duty Time Limitations</b></div>
         </div>
 
