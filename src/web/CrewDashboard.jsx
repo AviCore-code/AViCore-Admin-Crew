@@ -328,8 +328,8 @@ export default function CrewDashboard({ onCheckDuty }) {
       {toCheck.map((d) => (
         <section key={d.date} className="cdash-sched" aria-label={`Flight schedule ${d.date}`}>
           <div className="cdash-sched-head">
-            <b>{d.date === todayIso ? "Today" : `${WEEKDAY[parseIso(d.date).getDay()]} ${parseIso(d.date).getDate()}`} · from the Daily Flight Schedule</b>
-            <span>Not saved yet</span>
+            <b>{d.date === todayIso ? "Today" : d.date === addDays(todayIso, 1) ? "Tomorrow" : `${WEEKDAY[parseIso(d.date).getDay()]} ${parseIso(d.date).getDate()}`} · from the Daily Flight Schedule</b>
+            <span>{d.date > todayIso ? "Planned" : "Not saved yet"}</span>
           </div>
           <div className="cdash-sched-times">Sch Dep <b>{d.flights[0].dep}</b> · Last Engine Stop <b>{d.flights.at(-1).arr || "—"}</b> (planned)</div>
           <ul>
@@ -337,7 +337,7 @@ export default function CrewDashboard({ onCheckDuty }) {
               <li key={i}><b>{f.registration}</b> RS {f.rs || "—"} / LS {f.ls || "—"}<span>{f.route}</span></li>
             ))}
           </ul>
-          <button type="button" onClick={() => onCheckDuty?.(d.date)}>Check &amp; save</button>
+          <button type="button" onClick={() => onCheckDuty?.(d.date)}>{d.date > todayIso ? "Open in Daily Duty" : "Check & save"}</button>
         </section>
       ))}
 
