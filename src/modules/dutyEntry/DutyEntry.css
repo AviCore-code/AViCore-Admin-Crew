@@ -319,4 +319,5 @@
 .duty-schedule-note{margin:0 0 12px;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.4);color:#bae6fd}
 .duty-schedule-note b{color:#7dd3fc}
 .duty-other-days{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px;font-size:13px}
-.duty-use-schedule{margin-top:10px;min-height:40px}
+.duty-use-schedule{margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(56,189,248,.5);background:#0369a1;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.duty-other-days .duty-use-schedule{margin-top:0}
