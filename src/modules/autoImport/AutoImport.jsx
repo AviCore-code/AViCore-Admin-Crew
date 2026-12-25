@@ -208,12 +208,13 @@ export default function AutoImport({ loadSetting = getSetting, storeSetting = sa
                 <tr key={src.key}>
                   <th>{src.label}</th>
                   <td>
-                    <div className="autoimp-pathrow">
+                    {src.fixed && <div className="autoimp-note">Sent by the office PC already (path set in the AW139 Flight Planner). Fills in Sch Dep, Last Engine Stop, Registration, RS / LS and Route as starting values in Daily Duty until the pilot saves.</div>}
+                    {!src.fixed && <div className="autoimp-pathrow">
                       {src.key === "staff"
                         ? <textarea rows={3} value={(cfg.paths.staff || []).join("\n")} placeholder={src.hint} onChange={(e) => editPath("staff", e.target.value.split(/\r?\n/))} />
                         : <input value={cfg.paths[src.key] || ""} placeholder={src.hint} onChange={(e) => editPath(src.key, e.target.value)} />}
                       <button type="button" className="autoimp-browse" onClick={() => browse(src.key)} title="Open Windows Explorer on the office PC to pick it">📂 Browse…</button>
-                    </div>
+                    </div>}
                     {src.key === "fdt" && (
                       (cfg.paths.fdtFiles || []).length ? (
                         <div className="autoimp-note">

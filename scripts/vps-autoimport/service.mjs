@@ -23,8 +23,9 @@ import { getSetting, saveSetting } from "../../src/services/desktopDatabase.js";
 import { markOnline } from "../../src/services/offlineQueue.js";
 import {
   CONFIG_KEY, STATUS_KEY, REQUEST_KEY, SOURCES, withConfigDefaults, isFdtFileName,
-  bangkokNow, dueSlots, importFdtFiles, importRosterFile, importTrainingFile, importStaffFile
+  bangkokNow, dueSlots, importFdtFiles, importRosterFile, importTrainingFile, importStaffFile, importScheduleFile
 } from "../../src/services/autoImportCore.js";
+import { isScheduleFileName } from "../../src/services/flightSchedule.js";
 
 const ROOT = process.env.AVI_IMPORT_ROOT || "/srv/avicore-import/files";
 const STATE_DIR = process.env.AVI_IMPORT_STATE || "/var/lib/avicore-autoimport";
@@ -43,7 +44,8 @@ function saveState(s) { fs.writeFileSync(STATE_FILE, JSON.stringify(s), { mode: 
 const sig = (st) => `${Math.round(st.mtimeMs)}:${st.size}`;
 
 function listFiles(key, cfg) {
-  const dir = path.join(ROOT, key);
+  // The office PC sends the Daily Flight Schedule into files/aw139.
+  const dir = path.join(ROOT, key === "schedule" ? "aw139" : key);
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return []; }
   let files = names
@@ -55,6 +57,9 @@ function listFiles(key, cfg) {
     // Only the files picked on the Auto Import page, when some were picked.
     const only = new Set((cfg.paths?.fdtFiles || []).map((n) => String(n).toLowerCase()));
     if (only.size) files = files.filter((f) => only.has(f.name.toLowerCase()));
+  }
+  if (key === "schedule") {
+    files = files.filter((f) => isScheduleFileName(f.name)).sort((a, b) => b.st.mtimeMs - a.st.mtimeMs).slice(0, 1);
   }
   if (key === "roster" || key === "training") {
     // One file is expected; prefer the one named in the settings, else the newest.
@@ -93,6 +98,7 @@ async function runSources(cfg, state, force, reason) {
         try {
           const text = src.key === "roster" ? await importRosterFile(asFile(f), cfg.rosterSheet, today)
             : src.key === "training" ? await importTrainingFile(asFile(f))
+            : src.key === "schedule" ? await importScheduleFile(asFile(f))
             : await importStaffFile(asFile(f));
           logs.push({ source: src.label, file: f.name, ok: true, text });
           mark(f.name);

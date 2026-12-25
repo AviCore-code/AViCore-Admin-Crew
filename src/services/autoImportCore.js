@@ -18,6 +18,7 @@ import { parseAllFdtFiles } from "./fdtImport.js";
 import { readRosterWorkbookFile, parseRosterWorkbook, listRosterSheetNames, guessRosterSheet, rosterSheetsByYear } from "./rosterImport.js";
 import { parseTrainingExcelFile } from "./trainingImport.js";
 import { parseStaffTrainingExcelFile } from "../modules/staffTraining/excelImport.js";
+import { SCHEDULE_KEY, parseScheduleFile, mergeScheduleDay } from "./flightSchedule.js";
 import { staffTrainingRepository } from "../modules/staffTraining/repository.js";
 import { replaceDutyEntriesFromFile, replaceRosterRange, importTrainingMany, getSetting, saveSetting } from "./desktopDatabase.js";
 
@@ -29,7 +30,9 @@ export const SOURCES = [
   { key: "fdt", label: "FDT files (folder)", hint: "C:\\FDT  PILOT", many: true },
   { key: "roster", label: "Roster file", hint: "C:\\UOA Flight Planner\\NEW Pilot Schedule 2026.xlsx" },
   { key: "training", label: "Pilot Training Due file", hint: "C:\\...\\Training Tracker.xlsx" },
-  { key: "staff", label: "Staff Training files (one per line)", hint: "C:\\...\\FOO.xlsx", many: true }
+  { key: "staff", label: "Staff Training files (one per line)", hint: "C:\\...\\FOO.xlsx", many: true },
+  // No path of its own: the office PC already sends this workbook (files/aw139).
+  { key: "schedule", label: "UOA Daily Flight Schedule", fixed: true }
 ];
 
 export const DEFAULT_CONFIG = {
@@ -151,4 +154,12 @@ export async function importStaffFile(file) {
   const parsed = await parseStaffTrainingExcelFile(file);
   const res = await staffTrainingRepository.importData(parsed);
   return `${res.addedPeople} personnel, ${res.addedRecords} records (${parsed.recognised.join(", ")})`;
+}
+
+// Starting values for Daily Duty (flightSchedule.js) - never duty entries.
+export async function importScheduleFile(file) {
+  const day = await parseScheduleFile(file);
+  const saved = await getSetting(SCHEDULE_KEY);
+  await saveSetting(SCHEDULE_KEY, mergeScheduleDay(saved, day, new Date().toISOString()));
+  return `${day.date}: ${day.flights.length} flight(s) - defaults for Daily Duty`;
 }
