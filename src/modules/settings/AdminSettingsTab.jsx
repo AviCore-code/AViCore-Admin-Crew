@@ -906,7 +906,7 @@ export default function AdminSettingsTab() {
           Excel/PDF import remains PC-only. Daily Training Due and FTL email alerts are managed by the server from Admin Settings.
         </p>
         <p className="admin-about-note">
-          © Copyright 2026 Capt. Weera Juntaklud · email: freeman201@yahoo.com · tel. 081-8406275
+          © Copyright 2026 Capt. Weera Juntaklud · email: wjuntaklud@gmail.com · tel. 081-8406275
         </p>
       </div>
       )}
