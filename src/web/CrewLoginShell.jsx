@@ -19,6 +19,7 @@ export default function CrewLoginShell({ children }) {
       <section className="crew-login-scene" aria-label="AviCore Crew">
         <h2>Your next flight starts here.</h2>
         <p>Duty · Roster · Training</p>
+        <SiteLinks app="crew" onBackground />
       </section>
       <div className="crew-login-panel">
         <fieldset className="crew-theme-picker">
@@ -33,7 +34,6 @@ export default function CrewLoginShell({ children }) {
           </div>
         </fieldset>
         {children}
-        <SiteLinks app="crew" />
       </div>
     </div>
   );

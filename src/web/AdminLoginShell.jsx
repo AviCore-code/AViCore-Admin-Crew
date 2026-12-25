@@ -19,6 +19,7 @@ export default function AdminLoginShell({ children }) {
       <section className="admin-theme-login-scene" aria-label="AviCore Admin">
         <h2>Operations, organized.</h2>
         <p>Fleet · Roster · Duty · Training</p>
+        <SiteLinks app="admin" onBackground />
       </section>
       <div className="admin-theme-login-panel">
         <fieldset className="admin-theme-picker">
@@ -33,7 +34,6 @@ export default function AdminLoginShell({ children }) {
           </div>
         </fieldset>
         {children}
-        <SiteLinks app="admin" />
       </div>
     </div>
   );

@@ -39,10 +39,11 @@ export function SiteLinkList({ app }) {
   );
 }
 
-// Footer line for the sign-in screens.
-export default function SiteLinks({ app }) {
+// Line for the sign-in screens - on the background photo, under the
+// headline, not on the sign-in card (Capt. Weera: the card looked too wide).
+export default function SiteLinks({ app, onBackground = false }) {
   return (
-    <p className="site-links">
+    <p className={`site-links${onBackground ? " site-links--bg" : ""}`}>
       <span className="site-links-title">{app === "admin" ? "Admin web" : "Crew web"}:</span>{" "}
       <SiteLinkList app={app} />
     </p>
