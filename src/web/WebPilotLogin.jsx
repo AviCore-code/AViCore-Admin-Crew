@@ -389,7 +389,7 @@ export default function WebPilotLogin({ onPaired, notice = "" }) {
         <footer className="login-owner">
           <span>Copy Right © 2026</span>
           <strong>Capt. Weera Juntaklud</strong>
-          <a href="mailto:freeman201@yahoo.com">freeman201@yahoo.com</a>
+          <a href="mailto:wjuntaklud@gmail.com">wjuntaklud@gmail.com</a>
           <small>tel. 081-8406275</small>
         </footer>
       </div>

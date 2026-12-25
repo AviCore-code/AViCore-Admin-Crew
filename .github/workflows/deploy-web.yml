@@ -66,6 +66,17 @@ jobs:
           test -f dist-web/index.html
           cat dist-web/version.json 2>/dev/null || true
 
+      # avicore.pro/crew follows this deploy: the VPS timer
+      # (scripts/vps-websync) reads crew-version.txt and pulls the package.
+      - name: Package Crew site for avicore.pro/crew
+        run: |
+          v=$(node -p "require('./package.json').version")
+          mkdir -p dist-web/vps
+          tar -C dist-web --exclude=./vps -czf "$RUNNER_TEMP/crew-site.tar.gz" .
+          mv "$RUNNER_TEMP/crew-site.tar.gz" dist-web/vps/
+          echo "$v" > dist-web/vps/crew-version.txt
+          ls -la dist-web/vps
+
       - name: Deploy to Firebase Hosting (avicore-crew)
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

@@ -1,4 +1,5 @@
 import useAppearanceTheme from "./useAppearanceTheme.js";
+import SiteLinks from "./SiteLinks.jsx";
 import ocean from "./crew-backgrounds/ocean.webp";
 import sunset from "./crew-backgrounds/sunset.webp";
 import night from "./crew-backgrounds/night.webp";
@@ -18,6 +19,7 @@ export default function CrewLoginShell({ children }) {
       <section className="crew-login-scene" aria-label="AviCore Crew">
         <h2>Your next flight starts here.</h2>
         <p>Duty · Roster · Training</p>
+        <SiteLinks app="crew" onBackground />
       </section>
       <div className="crew-login-panel">
         <fieldset className="crew-theme-picker">

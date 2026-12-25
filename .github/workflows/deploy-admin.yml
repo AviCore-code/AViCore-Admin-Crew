@@ -87,6 +87,18 @@ jobs:
           cp dist-vps/avicore-autoimport.mjs dist-admin/vps/
           node -e "require('fs').writeFileSync('dist-admin/vps/version.txt', require('./package.json').version + '\n')"
 
+      # avicore.pro/admin follows this deploy: the VPS timer
+      # (scripts/vps-websync) reads admin-version.txt and pulls the package.
+      - name: Package Admin site for avicore.pro/admin
+        run: |
+          v=$(node -p "require('./package.json').version")
+          tar -C dist-admin --exclude=./vps -czf "$RUNNER_TEMP/admin-site.tar.gz" .
+          mv "$RUNNER_TEMP/admin-site.tar.gz" dist-admin/vps/
+          echo "$v" > dist-admin/vps/admin-version.txt
+          cp scripts/vps-websync/avicore-web-sync.sh dist-admin/vps/avicore-web-sync.sh
+          cp scripts/vps-websync/install.sh dist-admin/vps/install-web-sync.sh
+          ls -la dist-admin/vps
+
       - name: Deploy to Firebase Hosting (avicore-admin)
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

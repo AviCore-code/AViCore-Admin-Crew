@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCrewDisplay, setCrewDisplay } from "./crewDisplay.js";
 import { useStatusStyleChoice, setOwnStatusStyle } from "../utils/statusDisplayStyle.js";
+import { SiteLinkList } from "./SiteLinks.jsx";
 import { prefetchForOffline, PREFETCH_COVERAGE } from "../services/offlinePrefetch.js";
 import { getPairedPilotCode } from "../services/webDatabase.js";
 import { credentialStatus, forgetCredential } from "../services/offlineLogin.js";
@@ -169,6 +170,7 @@ export default function CrewSettings() {
         <div className="crewset-about">
           <div><span>App</span><b>AviCore Crew</b></div>
           <div><span>Version</span><b>v{version || "—"}</b></div>
+          <div><span>Web address</span><b><SiteLinkList app="crew" /></b></div>
           <div><span>Signed in as</span><b>{pilotCode || "—"}</b></div>
           <div><span>Copyright</span><b>© 2026 Capt. Weera Juntaklud</b></div>
         </div>
