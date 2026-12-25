@@ -34,3 +34,17 @@ globalThis.sessionStorage = makeStorage(false);
 globalThis.document = globalThis.document || { addEventListener() {}, removeEventListener() {}, visibilityState: "visible", title: "" };
 if (!globalThis.addEventListener) globalThis.addEventListener = () => {};
 if (!globalThis.removeEventListener) globalThis.removeEventListener = () => {};
+
+// Every server request gets a time limit (25 Dec 2026). Without one, a single
+// request to Supabase that never answered left the service waiting forever:
+// still "running" to systemd, so never restarted, but no more imports or
+// status reports ("VPS not reporting" + "PC sync not seen" on the Auto Import
+// page). A request with its own signal keeps it.
+const FETCH_TIMEOUT_MS = Number(process.env.AVI_FETCH_TIMEOUT_MS) || 2 * 60_000;
+const nativeFetch = globalThis.fetch;
+if (nativeFetch && !nativeFetch.__aviTimeout) {
+  const timed = (input, init = {}) =>
+    nativeFetch(input, init.signal ? init : { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  timed.__aviTimeout = true;
+  globalThis.fetch = timed;
+}

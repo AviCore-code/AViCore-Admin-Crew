@@ -70,6 +70,23 @@ jobs:
           test -f dist-admin/index.html
           cat dist-admin/version.json 2>/dev/null || true
 
+      # The VPS Auto Import service, published beside the Admin site so the VPS
+      # can update itself with one command (same public URL / anon key as the
+      # web app; the service's sign-in session stays on the VPS):
+      #   sudo curl -fsSL -o /opt/avicore-autoimport/avicore-autoimport.mjs \
+      #     https://avicore-admin.web.app/vps/avicore-autoimport.mjs
+      #   sudo systemctl restart avicore-autoimport
+      - name: Build VPS Auto Import bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://avicore.pro/sbc' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_COMPANY_SLUG: ${{ secrets.VITE_COMPANY_SLUG }}
+        run: |
+          node scripts/vps-autoimport/build.mjs
+          mkdir -p dist-admin/vps
+          cp dist-vps/avicore-autoimport.mjs dist-admin/vps/
+          node -e "require('fs').writeFileSync('dist-admin/vps/version.txt', require('./package.json').version + '\n')"
+
       - name: Deploy to Firebase Hosting (avicore-admin)
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

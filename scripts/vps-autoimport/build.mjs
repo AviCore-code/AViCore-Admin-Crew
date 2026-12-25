@@ -17,7 +17,13 @@ function readEnv(file) {
   return out;
 }
 
-const env = { ...readEnv(".env"), ...readEnv(".env.local") };
+// .env / .env.local on a PC; the process environment in GitHub Actions
+// (deploy-admin.yml builds this bundle and publishes it on the Admin site).
+const fromProcess = Object.fromEntries(
+  ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_COMPANY_SLUG"]
+    .filter((k) => process.env[k]).map((k) => [k, process.env[k]])
+);
+const env = { ...readEnv(".env"), ...readEnv(".env.local"), ...fromProcess };
 const pick = (k) => JSON.stringify(env[k] || "");
 const version = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
 
