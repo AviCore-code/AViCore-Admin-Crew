@@ -413,18 +413,20 @@ export default function DutyHistory({ loadRows = loadAllPilotStatusRows, loadRos
                   {days.map((iso) => {
                     const d = h.day(iso);
                     const kind = d.flew ? "flight" : d.nonFlight.length ? "nonflight" : "";
+                    const bad = d.dataErrors?.length > 0;
                     const title = [
                       iso,
                       d.flew ? `FT ${decimalToHHMM(d.ft)}` : null,
                       d.dt > 0 ? `DT ${decimalToHHMM(d.dt)}` : null,
-                      d.nonFlightFull.length ? d.nonFlightFull.join(", ") : null
-                    ].filter(Boolean).join(" · ");
+                      d.nonFlightFull.length ? d.nonFlightFull.join(", ") : null,
+                      ...(d.dataErrors || []).map((x) => `⚠ DATA ERROR - ${x.text} = ${Math.round(x.hours)} h. Check the End Date; NOT counted in DT until corrected.`)
+                    ].filter(Boolean).join("\n");
                     return (
-                      <td key={iso} className={`dutyhist-day ${kind}${iso === todayIso ? " today" : ""}`} title={title}>
+                      <td key={iso} className={`dutyhist-day ${kind}${bad ? " dataerror" : ""}${iso === todayIso ? " today" : ""}`} title={title}>
                         {kind && (
                           <>
                             <div className="dutyhist-ft">{d.flew ? hhmm(d.ft) || "0:00" : d.nonFlight.join("/")}</div>
-                            <div className="dutyhist-dt">{hhmm(d.dt)}</div>
+                            <div className="dutyhist-dt">{bad ? "⚠ check" : hhmm(d.dt)}</div>
                           </>
                         )}
                       </td>

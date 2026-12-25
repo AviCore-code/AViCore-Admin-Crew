@@ -16,7 +16,32 @@ function toMinutes(hhmm) {
 // their end pushed to the next calendar day - the same rule MyStatus.jsx's
 // hoursBetweenClock uses, just resolved to real Date objects here since
 // duty-period merging needs true timestamps, not a bare duration.
+// No single duty entry can really last this long. A longer (or negative)
+// span is a typing error - in practice a non-flight End Date with the wrong
+// year (25 Dec 2026: WJU's 24 Dec showed DT 31530:30 and "DT left 0:00" on
+// every day ahead). Such an entry is left out of every duty calculation
+// (duty periods, rolling DT, rest, recovery rest) and shown as a data error
+// on Duty & Flight History instead - see entrySpanProblem.
+export const MAX_ENTRY_SPAN_HOURS = 48;
+
+function spanOk(iv) {
+  const h = (iv.end - iv.start) / 3600000;
+  return h >= 0 && h <= MAX_ENTRY_SPAN_HOURS;
+}
+
+// { hours, entry } when an entry's start -> end is impossible, else null.
+export function entrySpanProblem(entry) {
+  const iv = rawEntryInterval(entry);
+  if (!iv || spanOk(iv)) return null;
+  return { hours: (iv.end - iv.start) / 3600000, entry };
+}
+
 export function entryToInterval(entry) {
+  const iv = rawEntryInterval(entry);
+  return iv && spanOk(iv) ? iv : null;
+}
+
+function rawEntryInterval(entry) {
   const startStr = entry.dutyType === "flight" ? entry.schDep : entry.start;
   const endStr = entry.dutyType === "flight" ? entry.stop : entry.end;
   if (!entry.date || !startStr || !endStr) return null;

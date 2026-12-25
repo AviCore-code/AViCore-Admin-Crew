@@ -528,6 +528,15 @@ export default function DutyEntry() {
     const base = dutyType === "flight" ? flight : nonFlight;
     if (!base.date) { setMsg("Enter a date first."); return; }
 
+    // A non-flight duty ends on its start day or the next (Night Standby
+    // etc.). Anything else is a mistyped End Date - on 25 Dec 2026 one such
+    // entry showed as 31530 h of duty and zeroed a pilot's "DT left".
+    if (dutyType !== "flight" && nonFlight.endDate &&
+        nonFlight.endDate !== nonFlight.date && nonFlight.endDate !== addDays(nonFlight.date, 1)) {
+      window.alert(`End Date ${nonFlight.endDate} must be the same day as the start (${nonFlight.date}) or the next day.\n\nPlease check the End Date before saving.`);
+      return;
+    }
+
     // Guard: across every Role row, Day + Night hours combined must never
     // exceed that day's Total Flight Time - a pilot can't log more role
     // hours than they actually flew. Checked here (on Save) rather than on

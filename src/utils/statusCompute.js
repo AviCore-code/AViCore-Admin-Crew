@@ -116,9 +116,12 @@ export const STATUS_LABEL = { ok: "OK", warn: "WARNING", exc: "EXCEEDED" };
 // logged duration toward the DT rolling sums - everything else counts at
 // full duration.
 export function entryDutyHours(e, limits) {
-  const raw = e.dutyType === "flight"
+  let raw = e.dutyType === "flight"
     ? hoursBetweenClock(e.schDep, e.stop)
     : spanHours(e.date, e.start, e.endDate, e.end);
+  // Impossible span (wrong End Date year etc.) - not counted; see
+  // dutyPeriods.js MAX_ENTRY_SPAN_HOURS.
+  if (!(raw >= 0 && raw <= 48)) raw = 0;
   const isStandby = e.dutyType === "non_flight" && (e.nonFlightType === "Day Standby" || e.nonFlightType === "Night Standby");
   return isStandby ? raw * (limits.stbyCreditPercent / 100) : raw;
 }
