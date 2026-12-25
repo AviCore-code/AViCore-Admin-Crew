@@ -4,3 +4,5 @@
 .site-links-here{opacity:.7}
 .site-links-sep{opacity:.6}
 .site-links.site-links--bg{margin:10px 0 0;text-align:left;font-size:13px;color:#fff;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:auto}
+.site-links.site-links-copy{margin-top:4px;font-size:12px;opacity:.8}
+.site-links-copy a{word-break:normal;white-space:nowrap}

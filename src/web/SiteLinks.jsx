@@ -41,11 +41,19 @@ export function SiteLinkList({ app }) {
 
 // Line for the sign-in screens - on the background photo, under the
 // headline, not on the sign-in card (Capt. Weera: the card looked too wide).
+export const COPYRIGHT_EMAIL = "wjuntaklud@gmail.com";
+
 export default function SiteLinks({ app, onBackground = false }) {
   return (
-    <p className={`site-links${onBackground ? " site-links--bg" : ""}`}>
-      <span className="site-links-title">{app === "admin" ? "Admin web" : "Crew web"}:</span>{" "}
-      <SiteLinkList app={app} />
-    </p>
+    <>
+      <p className={`site-links${onBackground ? " site-links--bg" : ""}`}>
+        <span className="site-links-title">{app === "admin" ? "Admin web" : "Crew web"}:</span>{" "}
+        <SiteLinkList app={app} />
+      </p>
+      {/* Wording as Capt. Weera gave it, 25 Dec 2026 */}
+      <p className={`site-links site-links-copy${onBackground ? " site-links--bg" : ""}`}>
+        Copyright 2026 @ Capt.Weera Juntaklud · Email: <a href={`mailto:${COPYRIGHT_EMAIL}`}>{COPYRIGHT_EMAIL}</a>
+      </p>
+    </>
   );
 }
