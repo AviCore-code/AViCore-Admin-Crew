@@ -1,4 +1,5 @@
 import { showDataErrorBanner } from "./dataErrorBanner.js";
+import { isPilotSaved } from "../utils/pilotSaved.js";
 import { cacheableRead, queueableWrite } from "./offlineWrap.js";
 import { registerCurrentReader, pendingWrites, rewriteQueuedWrite, discardWrite } from "./offlineQueue.js";
 import { applyPendingDutyWrites, isPendingDutyId, pendingOpIdOf } from "./offlineDutyOverlay.js";
@@ -785,16 +786,18 @@ async function retireManualDuplicates(sb, pilotCode, entries) {
   return retired;
 }
 
-// FDT Import: the pilot's file REPLACES ALL of their Daily Duty (Capt. Weera:
-// "ลบข้อมูล daily duty เก่าออกให้หมด แล้วของใหม่แบบเหมือนเป๊ะ ลงไปเลย", and
-// on every later import the same - including entries dated after the file's
-// last day). Every live entry of that pilot - any date, any file, typed by
-// hand or on a phone - is soft-deleted, then the file is written. Soft
-// delete, so nothing is lost for good.
+// FDT Import: the pilot's file replaces their Daily Duty, EXCEPT what the pilot
+// checked and saved themselves (Capt. Weera, 25 Dec 2026: the pilot checks and
+// saves; "ถ้านักบินไม่เข้ามาดู ก็เอาค่า fdt excel เข้ามาบันทึกแทน" - this replaces the
+// earlier "delete everything" rule). See utils/pilotSaved.js.
+//   - rows from any FDT file: removed, then written again from this file
+//   - a day + duty type the pilot saved: kept, the file's row is left out
+//   - other hand rows (pairing copy, flight without hours): removed only when
+//     the file has that day, so nothing disappears before the file covers it
+// Soft delete, so nothing is lost for good.
 //
 // With `range` ({ from, to }, chosen on the Import screen) only that window
-// is replaced: the pilot's entries dated inside it are removed and only the
-// file's entries inside it are written; everything outside is untouched.
+// is touched.
 export async function replacePilotDutyFromFile(code, entries, range = null) {
   const sb = requireSupabase();
   const pilotCode = normalize(code);
@@ -802,43 +805,64 @@ export async function replacePilotDutyFromFile(code, entries, range = null) {
   const inRange = (e) => !limited || (e.date >= range.from && e.date <= range.to);
   const chosen = (entries || []).filter((e) => e.date && inRange(e));
   const dates = chosen.map((e) => e.date).sort();
-  if (!pilotCode || (!limited && !dates.length)) return { ok: true, count: 0, removed: 0 };
+  if (!pilotCode || (!limited && !dates.length)) return { ok: true, count: 0, removed: 0, kept: 0 };
   const from = limited ? range.from : dates[0];
   const to = limited ? range.to : dates.at(-1);
   const scope = (q) => (limited ? q.gte("date", from).lte("date", to) : q);
 
-  // Looped: an UPDATE ... RETURNING is capped like a SELECT, so one call can
-  // leave rows behind on a long history (see removeDutyEntriesBySourceFile).
-  let removed = 0;
-  for (let pass = 0; pass < 100; pass++) {
-    const now = new Date().toISOString();
-    const { data, error } = await scope(sb.from("Admin_pilot_duty_entries")
-      .update({ deleted_at: now, modified_at: now })
+  // What was typed by hand, and which of it stands.
+  const dayKey = (e) => `${e.date}|${e.dutyType}`;
+  const inFile = new Set(chosen.map(dayKey));
+  let hand;
+  try {
+    hand = (await fetchAllRows(() => scope(sb.from("Admin_pilot_duty_entries")
+      .select("uuid, date, duty_type, entry_json")
       .eq("pilot_code", pilotCode)
-      .is("deleted_at", null))
-      .select("uuid");
-    if (error) throw new Error("replace duty entries (clear " + pilotCode + "): " + error.message);
-    const n = (data || []).length;
-    removed += n;
-    if (!n) break;
+      .is("deleted_at", null)
+      .is("entry_json->>sourceFile", null))
+      .order("uuid", { ascending: true })))
+      .map((r) => ({ ...parseEntryJson(r.entry_json), uuid: r.uuid, date: r.date, dutyType: r.duty_type }));
+  } catch (error) {
+    throw new Error("replace duty entries (read " + pilotCode + "): " + error.message);
+  }
+  const savedDays = new Set(hand.filter(isPilotSaved).map(dayKey));
+  const drop = hand.filter((e) => !isPilotSaved(e) && (e.source === "excel" || savedDays.has(dayKey(e)) || inFile.has(dayKey(e)))).map((e) => e.uuid);
+  const toWrite = chosen.filter((e) => !savedDays.has(dayKey(e)));
+
+  // `rows(q)` narrows a query to the rows to clear. Looped: an UPDATE ...
+  // RETURNING is capped like a SELECT, so one call can leave rows behind on a
+  // long history (see removeDutyEntriesBySourceFile).
+  const live = (q) => scope(q.eq("pilot_code", pilotCode).is("deleted_at", null));
+  const groups = [(q) => q.not("entry_json->>sourceFile", "is", null)];
+  for (let i = 0; i < drop.length; i += 100) groups.push((q) => q.in("uuid", drop.slice(i, i + 100)));
+  let removed = 0;
+  let left = 0;
+  for (const rows of groups) {
+    for (let pass = 0; pass < 100; pass++) {
+      const now = new Date().toISOString();
+      const { data, error } = await rows(live(sb.from("Admin_pilot_duty_entries").update({ deleted_at: now, modified_at: now }))).select("uuid");
+      if (error) throw new Error("replace duty entries (clear " + pilotCode + "): " + error.message);
+      const n = (data || []).length;
+      removed += n;
+      if (!n) break;
+    }
+    // An UPDATE that row-level security filters out returns no error and no
+    // rows - check nothing is left before writing, or old and new would both count.
+    const { count, error: countError } = await rows(live(sb.from("Admin_pilot_duty_entries").select("uuid", { count: "exact", head: true })));
+    if (countError) throw new Error("replace duty entries: " + countError.message);
+    left += count || 0;
+  }
+  if (left) {
+    throw new Error(`${left} old Daily Duty entr${left === 1 ? "y" : "ies"} for ${pilotCode} could not be removed - the database refused the delete. Nothing new was written.`);
   }
 
-  // An UPDATE that row-level security filters out returns no error and no
-  // rows - check nothing is left before writing, or old and new would both count.
-  const { count, error: countError } = await scope(sb.from("Admin_pilot_duty_entries")
-    .select("uuid", { count: "exact", head: true })
-    .eq("pilot_code", pilotCode)
-    .is("deleted_at", null));
-  if (countError) throw new Error("replace duty entries: " + countError.message);
-  if (count) {
-    throw new Error(`${count} old Daily Duty entr${count === 1 ? "y" : "ies"} for ${pilotCode} could not be removed - the database refused the delete. Nothing new was written.`);
-  }
-
-  const res = chosen.length ? await addDutyEntriesMany(code, chosen) : { count: 0 };
-  return { ok: true, count: res?.count ?? 0, removed, from, to, limited };
+  // The hand rows are settled above: a day the pilot saves while this runs
+  // must not be retired by the write.
+  const res = toWrite.length ? await addDutyEntriesMany(code, toWrite, { keepManual: true }) : { count: 0 };
+  return { ok: true, count: res?.count ?? 0, removed, kept: savedDays.size, from, to, limited };
 }
 
-export async function addDutyEntriesMany(code, entries) {
+export async function addDutyEntriesMany(code, entries, { keepManual = false } = {}) {
   const sb = requireSupabase();
   const companyId = await currentCompanyId();
   const now = new Date().toISOString();
@@ -856,7 +880,7 @@ export async function addDutyEntriesMany(code, entries) {
   // rolling totals into false Warning/Exceeded (KCH 37h vs 18.6h real). The FDT
   // file is the authoritative source; the typed rows are soft-deleted
   // (recoverable), not erased.
-  if (sourceFile) await retireManualDuplicates(sb, pilotCode, entries);
+  if (sourceFile && !keepManual) await retireManualDuplicates(sb, pilotCode, entries);
   const rows = (entries || []).map((e) => ({
     uuid: makeId(),
     company_id: companyId,

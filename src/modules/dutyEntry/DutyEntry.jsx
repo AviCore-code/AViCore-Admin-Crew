@@ -18,6 +18,7 @@ import { dailyMonitor } from "./dailyMonitor.js";
 import { DEFAULT_AIRCRAFT_TYPE } from "../../utils/aircraftType.js";
 import { SCHEDULE_KEY, pilotSchedule } from "../../services/flightSchedule.js";
 import { scheduleFlight, sameExceptDate } from "./scheduleDefaults.js";
+import { markPilotSaved } from "../../utils/pilotSaved.js";
 import "./DutyEntry.css";
 import { todayIso } from "../../utils/dateKeys.js";
 
@@ -116,11 +117,12 @@ function withCurrentOption(list, current) {
   return [current, ...list];
 }
 
-export default function DutyEntry() {
+// `initialDate`: the day to open on (the Crew Home "Check & save" button).
+export default function DutyEntry({ initialDate = "" } = {}) {
   const [pilots, setPilots] = useState([]);
   const [pilotCode, setPilotCode] = useState("");
   const [dutyType, setDutyType] = useState("flight");
-  const [flight, setFlight] = useState(blankFlight());
+  const [flight, setFlight] = useState(() => (initialDate ? { ...blankFlight(), date: initialDate } : blankFlight()));
   const [nonFlight, setNonFlight] = useState(blankNonFlight());
   const [entries, setEntries] = useState([]);
   const [msg, setMsg] = useState("");
@@ -625,7 +627,7 @@ export default function DutyEntry() {
     // (see offlineDutyOverlay.js) - display only, never stored.
     const { pending: _pending, pendingError: _pendingError, ...baseClean } = base;
     if (baseClean.legsSplit === "first-flight" && !needsHoursSplit({ ...baseClean, dutyType })) delete baseClean.legsSplit;
-    const withTotalDuty = { pilotCode, dutyType, ...baseClean, totalDuty: dutyType === "flight" ? actualFdtDisplay : actualNonFdtDisplay };
+    const withTotalDuty = markPilotSaved({ pilotCode, dutyType, ...baseClean, totalDuty: dutyType === "flight" ? actualFdtDisplay : actualNonFdtDisplay });
 
     try {
       const offlineNote = " — saved on this device, will send when back online";

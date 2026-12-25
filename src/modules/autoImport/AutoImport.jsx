@@ -221,7 +221,7 @@ export default function AutoImport({ loadSetting = getSetting, storeSetting = sa
                           <button type="button" className="autoimp-linkbtn" onClick={() => editPath("fdtFiles", [])}>use every file in the folder</button>
                         </div>
                       ) : (
-                        <div className="autoimp-note">Every *_FDT.xlsx in the folder. Browse: pick one file = the whole folder; pick several (Ctrl / Shift) = only those. Each pilot's Daily Duty is replaced by the whole file.</div>
+                        <div className="autoimp-note">Every *_FDT.xlsx in the folder. Browse: pick one file = the whole folder; pick several (Ctrl / Shift) = only those. Fills every day the pilot has not saved in Daily Duty; days the pilot saved are kept.</div>
                       )
                     )}
                     {src.key === "roster" && <div className="autoimp-note">From today to the end of the sheet; past days are not touched.</div>}

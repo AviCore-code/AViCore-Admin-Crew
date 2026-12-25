@@ -99,4 +99,17 @@ describe("Daily Duty - defaults from the Daily Flight Schedule", () => {
     fireEvent.click(screen.getByText("Non-Flight Duty"));
     expect(screen.getByText("No duty logged yet for this date")).toBeTruthy();
   });
+  it("opens on the day asked for, and correcting an FDT row makes it the pilot's own", async () => {
+    state.entries = { WJU: [{ id: 7, dutyType: "flight", date: today, schDep: "06:00", stop: "08:00", sourceFile: "WJU_FDT.xlsx", source: "excel", legs: [{ registration: "HS-UOL", rs: "WJU", ls: "NSO", dayHours: "1:30" }] }] };
+    state.schedule.days.push({ ...state.schedule.days[0], date: "2026-01-02" });
+    render(<DutyEntry initialDate="2026-01-02" />);
+    await waitFor(() => expect(note()).toBeTruthy());
+    fireEvent.click(screen.getByText("Clear"));
+    fireEvent.click(await screen.findByText("Edit"));
+    fireEvent.click(await screen.findByText(/^(Save|Update)( Entry| Changes)?$/));
+    await waitFor(() => expect(db.updateDutyEntry).toHaveBeenCalled());
+    const saved = db.updateDutyEntry.mock.calls[0][2];
+    expect(saved.pilotSavedAt).toBeTruthy();
+    expect([saved.sourceFile, saved.source]).toEqual([undefined, undefined]);
+  });
 });

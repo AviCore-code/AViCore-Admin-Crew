@@ -69,6 +69,17 @@ export function mergePlannerDays(saved, plannerStore, today, importedAt) {
   return { store: { days }, changed, removed };
 }
 
+// Days up to today with this pilot on the schedule and no flight logged yet:
+// [{ date, flights }], newest first.
+export function unsavedScheduleDays(store, pilotCode, entries, today) {
+  const logged = new Set((entries || []).filter((e) => e.dutyType === "flight").map((e) => e.date));
+  return (store?.days || [])
+    .filter((d) => d.date <= today && d.date >= keepFrom(today) && !logged.has(d.date))
+    .map((d) => ({ date: d.date, flights: pilotSchedule(store, pilotCode, d.date) }))
+    .filter((d) => d.flights.length)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
 // The pilot's flights in that day's schedule, first departure first.
 export function pilotSchedule(store, pilotCode, date) {
   const me = up(pilotCode);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysFromPlanner, mergePlannerDays, pilotSchedule } from "./flightSchedule.js";
+import { daysFromPlanner, mergePlannerDays, unsavedScheduleDays, pilotSchedule } from "./flightSchedule.js";
 
 // As stored by the AW139 Flight Planner (app/flight-schedule.ts, DaySchedule).
 const flight = (o = {}) => ({ no: "UN01", reg: "HS-UOL", std: "06:30", eta: "08:55", eftMin: 145, route: "VTSH - AQP -  VTSH", stops: [], captain: { code: "NKR", name: "Secret Name" }, coPilot: { code: "kto ", name: "Secret Name" }, ...o });
@@ -32,5 +32,12 @@ describe("Daily Flight Schedule from the AW139 Flight Planner", () => {
     // and an old day still held by the planner does not come back
     expect(mergePlannerDays(null, planner(flight()), "2027-01-01", "x").store.days).toEqual([]);
     expect(mergePlannerDays(null, planner(flight()), "2026-12-31", "x").store.days.length).toBe(1);
+  });
+  it("lists the pilot's days up to today that have no flight logged", () => {
+    const day = (date) => ({ date, flights: [{ rs: "WJU", ls: "KTO", dep: "06:30", arr: "08:55" }] });
+    const store = { days: ["2026-12-26", "2026-12-25", "2026-12-24", "2026-12-23"].map(day) };
+    const entries = [{ dutyType: "flight", date: "2026-12-24" }, { dutyType: "non_flight", date: "2026-12-23" }];
+    expect(unsavedScheduleDays(store, "wju", entries, "2026-12-25").map((d) => d.date)).toEqual(["2026-12-25", "2026-12-23"]);
+    expect(unsavedScheduleDays(store, "NKR", [], "2026-12-25")).toEqual([]);
   });
 });

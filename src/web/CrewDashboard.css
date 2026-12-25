@@ -183,3 +183,18 @@
   font-size: 12.5px; line-height: 1.6; color: var(--acw-text);
 }
 .cdash-demo b { color: #c4b5fd; }
+
+/* --- Flight schedule waiting for the pilot to check and save ------------- */
+.cdash-sched {
+  background: var(--acw-panel); border: 1px solid rgba(56, 189, 248, .45);
+  border-left: 3px solid #38bdf8; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+}
+.cdash-sched-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.cdash-sched-head span { font-size: 12px; font-weight: 700; color: #fbbf24; }
+.cdash-sched-times { margin-top: 6px; font-size: 13px; color: var(--cdash-secondary); }
+.cdash-sched ul { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.cdash-sched li span { display: block; color: var(--cdash-secondary); overflow-wrap: anywhere; }
+.cdash-sched button {
+  min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+  background: #0369a1; color: #fff; font-size: 14px; font-weight: 600;
+}

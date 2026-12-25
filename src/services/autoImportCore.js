@@ -98,7 +98,7 @@ export async function importFdtFiles(files) {
     if (r.error) { logs.push({ source: "FDT", file: r.filename, ok: false, text: r.error }); continue; }
     try {
       const res = await replaceDutyEntriesFromFile(r.code, r.entries, null);
-      logs.push({ source: "FDT", file: r.filename, ok: true, text: `${r.code}: ${r.entries.length} entries written, ${res?.removed ?? 0} old removed (All)` });
+      logs.push({ source: "FDT", file: r.filename, ok: true, text: `${r.code}: ${r.entries.length} entries written, ${res?.removed ?? 0} old removed${res?.kept ? `, ${res.kept} day(s) saved by the pilot kept` : ""}` });
       done.push(r.filename);
     } catch (err) {
       logs.push({ source: "FDT", file: r.filename, ok: false, text: err.message || String(err) });
