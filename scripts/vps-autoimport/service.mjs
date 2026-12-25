@@ -20,6 +20,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { importerSignIn, importerSignOut, getImporterSession, withImporterClient } from "../../src/services/webDatabase.js";
 import { getSetting, saveSetting } from "../../src/services/desktopDatabase.js";
+import { markOnline } from "../../src/services/offlineQueue.js";
 import {
   CONFIG_KEY, STATUS_KEY, REQUEST_KEY, SOURCES, withConfigDefaults, isFdtFileName,
   bangkokNow, dueSlots, importFdtFiles, importRosterFile, importTrainingFile, importStaffFile
@@ -203,6 +204,13 @@ async function tick({ forceOnce = false } = {}) {
   }
   busy = true;
   tickStartedAt = Date.now();
+  // Always try the server again. The data layer was written for the browser:
+  // after one failed request it marks itself "offline" and stops calling the
+  // server until a successful read or the browser's "online" event - which
+  // never comes under Node. On 25 Dec one network blip at 12:33 left the
+  // service answering every round with "You are offline and this hasn't
+  // been loaded on this device yet" until it was restarted.
+  markOnline();
   const state = loadState();
   try {
     const session = await getImporterSession();
