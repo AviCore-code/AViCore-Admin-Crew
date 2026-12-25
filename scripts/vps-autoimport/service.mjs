@@ -28,7 +28,7 @@ import {
 const ROOT = process.env.AVI_IMPORT_ROOT || "/srv/avicore-import/files";
 const STATE_DIR = process.env.AVI_IMPORT_STATE || "/var/lib/avicore-autoimport";
 const STATE_FILE = path.join(STATE_DIR, "state.json");
-const TICK_MS = 60_000;
+const TICK_MS = Number(process.env.AVI_TICK_MS) || 60_000;
 const HEARTBEAT_MS = 5 * 60_000;
 const LOG_MAX = 300;
 
@@ -187,9 +187,22 @@ async function writeStatus(cfg, state, account) {
 }
 
 let busy = false;
+let tickStartedAt = 0;
+// A round that has not finished after this long is stuck (a request or
+// import that never returned): exit, and systemd (Restart=always) starts a
+// fresh service 20 s later. A full FDT + roster + training import normally
+// takes a few minutes.
+const STUCK_MS = Number(process.env.AVI_STUCK_MS) || 20 * 60_000;
 async function tick({ forceOnce = false } = {}) {
-  if (busy) return;
+  if (busy) {
+    if (Date.now() - tickStartedAt > STUCK_MS) {
+      log(`Stuck for ${Math.round((Date.now() - tickStartedAt) / 60_000)} min - exiting so systemd restarts the service`);
+      process.exit(1);
+    }
+    return;
+  }
   busy = true;
+  tickStartedAt = Date.now();
   const state = loadState();
   try {
     const session = await getImporterSession();
@@ -265,6 +278,8 @@ if (cmd === "login") {
   process.exit(0);
 } else {
   log(`AviCore Auto Import started - files in ${ROOT}`);
-  await tick();
+  // Timer first, then the first round: if that round hangs, the timer's next
+  // tick() still sees it and the stuck check above can restart the service.
   setInterval(() => { tick(); }, TICK_MS);
+  tick();
 }
